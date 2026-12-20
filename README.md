@@ -2,7 +2,7 @@
 
 [![Maximus Audio — illustrated studio tour](./docs/showcase/banner.png)](./docs/showcase/README.md)
 
-**[Présentation en français et captures](./docs/showcase/README.md)** · [Player and radio](#player-karaoke-and-settings) · [Install](#install-or-remove) · [Build and test](#build-test-and-prepare-the-package)
+**[Illustrated product tour and screenshots](./docs/showcase/README.md)** · [Player and radio](#player-karaoke-and-settings) · [Install](#install-or-remove) · [Build and test](#build-test-and-prepare-the-package)
 
 ## Studio and tray controls
 
