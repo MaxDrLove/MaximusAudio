@@ -2,19 +2,14 @@
 
 Notable changes to Maximus Audio are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version numbers are those of `project(VERSION)` in `CMakeLists.txt`; the date is `MAXIMUS_RELEASE_DATE`, carried into `DriverVer`.
 
-## Unreleased
-
-### Added
-
-- **Player → Radio → Record** saves a direct station stream in `Music\Radio` without re-encoding. Stop REC keeps playback running. The recording also finishes on pause, stop, station or source change, or exit.
-- [Illustrated studio tour](./.github/README.md), shown on the GitHub home page, with six screenshots, radio recording and build instructions.
-
 ## [1.0.0.0] - 2026-12-19
 
 First public version. The numbers 1.0 to 4.0 were used by internal prototypes that were never published; this release restarts the history at 1.0 and keeps the registry and Windows identifiers of those prototypes unchanged, so that an existing installation keeps its settings.
 
 ### Added
 
+- **Player → Radio → Record** saves a direct station stream in `Music\Radio` without re-encoding. Stop REC keeps playback running. The recording also finishes on pause, stop, station or source change, or exit.
+- [Illustrated studio tour](./.github/README.md), shown on the GitHub home page, with six screenshots, radio recording and build instructions.
 - **Output options** (Effects → Output options…): balance, loudness, mono, swap of the left and right channels and an adjustable limiter ceiling for everything played through the Maximus effect. Stored globally as `OutputOptions`, applied by the engine (`maximus_set_output_options`) after the equalizers and before the limiter, on left/right pairs only, with 20 ms glides and an exact bypass at the neutral values. Covered by the engine test (all layouts, response, ceiling, contract) and by `maximus_studio_output_dialog`.
 - 3D room editor: new icons. The listener is a top-view figure (shoulders, head, ears, nose) that turns with its field of view, and each speaker has its cabinet, a highlight and sound waves toward the listener.
 - Version 1.0 under git: the repository starts with this release; `.gitignore` and `.gitattributes` (CRLF for PowerShell and INF files) are included.
