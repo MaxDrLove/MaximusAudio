@@ -2828,3 +2828,13 @@ msgid "Saving the output options"
 msgstr "Uitvoeropties opslaan"
 msgid "Opening the output options"
 msgstr "Uitvoeropties openen"
+
+# Player: radio recording.
+msgid "Record"
+msgstr "Opnemen"
+msgid "Stop REC"
+msgstr "REC stoppen"
+msgid "Recording: %ls"
+msgstr "Opname: %ls"
+msgid "This station does not provide a supported audio stream."
+msgstr "Deze zender biedt geen ondersteunde audiostream aan."

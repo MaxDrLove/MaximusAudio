@@ -38,6 +38,7 @@ Terms re-read on the day of version 1.0.0 (official sources of each service):
 | Caching SoundCloud music | — | Prohibited (see § 3) | **Refused** |
 | TV and IPTV channels | Free-TV lists fetched from GitHub on request (copy kept for offline use), merged on request with the iptv-org lists after a test of every stream, and M3U/M3U8 lists provided by the user, played by Media Foundation | Broadcasters' rights; the Free-TV repository states no license; iptv-org: The Unlicense | Shipped, **no list bundled** |
 | Radio | Radio Browser community directory (popular, genres, decades, French-language, regions) or direct link | Free use of the directory; stations' rights | Shipped |
+| Radio recording | User-initiated copy of a direct station stream to the local Music folder; no extraction from embedded players | Directory access does not grant recording or redistribution rights. Check the broadcaster's terms and applicable law | Only for authorized recordings |
 | Twitch videos, channels and clips | Helix API (the user's token); without a key, `gql.twitch.tv` with the site's client ID (§ 2 bis); official `player.twitch.tv` and `clips.twitch.tv/embed` players | Developer Agreement, embedding rules; Twitch Terms of Service (without a key) | Shipped; **keyless search not compliant** |
 | Playlists and queue | Queue of at most 1000 items, saved as M3U8; m3u, m3u8, pls, asx, xspf lists | — | Shipped |
 | Subtitles | SRT and WebVTT files, chosen or found next to the video | — | Shipped (not the tracks embedded in MKV files) |

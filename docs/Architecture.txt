@@ -1210,6 +1210,15 @@ replacement. RunTransfer also drives the optional AutoEqWorkflow.cpp download
 of the AutoEq index and selected filter file. HeadphonePresets.cpp filters the
 index locally and imports a draft; only Apply writes the correction.
 
+Radio recording is independent of Media Foundation's playback buffer. The
+Player opens a second anonymous HTTP(S) stream on a worker, detects the audio
+format and writes a temporary sibling in the Windows Music\Radio folder.
+Unlike Save, RecordRadio accepts an unknown length. Stop cancels the network
+read, then flushes and publishes the received audio without replacement.
+The same happens on pause, source change or engine shutdown. A network error
+can return both an error and a recovered file path. The UI joins the worker
+before reading either result or destroying the player.
+
 Online services (OnlineServices.cpp, WebPlayer.cpp): YouTube (IFrame API),
 SoundCloud (Widget) and Twitch (embedded player) are displayed in their
 official player, in WebView2, from a page served from memory

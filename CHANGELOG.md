@@ -2,6 +2,13 @@
 
 Notable changes to Maximus Audio are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version numbers are those of `project(VERSION)` in `CMakeLists.txt`; the date is `MAXIMUS_RELEASE_DATE`, carried into `DriverVer`.
 
+## Unreleased
+
+### Added
+
+- **Player → Radio → Record** saves a direct station stream in `Music\Radio` without re-encoding. Stop REC keeps playback running. The recording also finishes on pause, stop, station or source change, or exit.
+- [Illustrated studio tour](./docs/showcase/README.md) with six screenshots and radio recording instructions.
+
 ## [1.0.0.0] - 2026-12-19
 
 First public version. The numbers 1.0 to 4.0 were used by internal prototypes that were never published; this release restarts the history at 1.0 and keeps the registry and Windows identifiers of those prototypes unchanged, so that an existing installation keeps its settings.

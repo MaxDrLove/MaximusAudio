@@ -21,6 +21,10 @@ bool DirectLink(std::wstring_view url);
 // Synchronous worker operations. Progress is in bytes for downloads and percent for conversions.
 using Progress = net::TransferProgress;
 HRESULT Save(std::wstring url, const std::filesystem::path& destination, Progress& progress);
+// Stop with progress.cancel.Cancel(): unlike a cancelled download, keep the audio received so far.
+// A nonempty saved path on failure means an interrupted recording was recovered.
+HRESULT RecordRadio(std::wstring url, std::wstring_view station, const std::filesystem::path& folder,
+                    Progress& progress, std::filesystem::path& saved);
 HRESULT Convert(const std::filesystem::path& source, const std::filesystem::path& destination, Progress& progress);
 
 } // namespace maximus_studio::download

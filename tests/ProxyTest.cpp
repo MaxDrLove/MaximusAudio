@@ -15,6 +15,7 @@
 #include <iphlpapi.h>
 
 #include "PrivateRegistry.h"
+#include "MediaDownload.h"
 #include "ProxyPool.h"
 #include "StreamRelay.h"
 
@@ -3341,6 +3342,24 @@ bool WaitFor(Condition&& done, DWORD milliseconds) {
     return done();
 }
 
+void TestRadioStop(Origin& origin, const fs::path& temp) {
+    Phase("stop live recording");
+    maximus_studio::download::Progress progress;
+    fs::path saved;
+    HRESULT hr = E_PENDING;
+    std::thread worker([&] {
+        hr = maximus_studio::download::RecordRadio(origin.DirectUrl("/stall.mp3"), L"Test FM", temp / L"Radio", progress, saved);
+    });
+    Check(WaitFor([&] { return progress.done == 2000; }, 5000), "radio: write audio before the stream ends");
+    const auto stop = Now();
+    progress.cancel.Cancel();
+    worker.join();
+    Check(Now() - stop < 3000, "radio: stop interrupts a stalled read");
+    std::ifstream file(saved, std::ios::binary);
+    const std::string bytes(std::istreambuf_iterator<char>(file), {});
+    Check(hr == S_OK && bytes == Pattern(2000, 4), "radio: stop publishes the received bytes, not an empty file");
+}
+
 bool IsLowerHex32(const std::string& text) {
     return text.size() == 32 && std::all_of(text.begin(), text.end(), [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
 }
@@ -4449,6 +4468,7 @@ int main(int argc, char** argv) {
         CloseSocket(probe);
 
         TestHttpProxy(origin);
+        TestRadioStop(origin, temp);
         TestParseFormats();
         TestParseHostile();
         TestPoolGate(origin);

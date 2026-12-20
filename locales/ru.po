@@ -2408,3 +2408,13 @@ msgid "Saving the output options"
 msgstr "Сохранение параметров вывода"
 msgid "Opening the output options"
 msgstr "Открытие параметров вывода"
+
+# Player: radio recording.
+msgid "Record"
+msgstr "Записать"
+msgid "Stop REC"
+msgstr "Стоп REC"
+msgid "Recording: %ls"
+msgstr "Запись: %ls"
+msgid "This station does not provide a supported audio stream."
+msgstr "Аудиопоток этой станции не поддерживается."

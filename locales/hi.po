@@ -2404,3 +2404,13 @@ msgid "Saving the output options"
 msgstr "आउटपुट विकल्प सहेजे जा रहे हैं"
 msgid "Opening the output options"
 msgstr "आउटपुट विकल्प खोले जा रहे हैं"
+
+# Player: radio recording.
+msgid "Record"
+msgstr "रिकॉर्ड करें"
+msgid "Stop REC"
+msgstr "रिकॉर्डिंग रोकें"
+msgid "Recording: %ls"
+msgstr "रिकॉर्डिंग: %ls"
+msgid "This station does not provide a supported audio stream."
+msgstr "इस स्टेशन की ऑडियो स्ट्रीम समर्थित नहीं है।"

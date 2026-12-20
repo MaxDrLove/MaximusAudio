@@ -34,6 +34,7 @@
 #include <propsys.h>
 #include <propvarutil.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <shlwapi.h>
 #include <shobjidl.h>
 #include <wrl/client.h>
@@ -71,6 +72,7 @@ constexpr UINT WM_APP_IPTV_UPDATE = WM_APP + 34;   // lParam: ListUpdate
 constexpr UINT WM_APP_IPTV_PROGRESS = WM_APP + 35; // wParam: update token (a TV list or the radio)
 constexpr UINT WM_APP_RADIO_UPDATE = WM_APP + 36;  // lParam: RadioUpdate
 constexpr UINT WM_APP_LOCAL = WM_APP + 42;         // lParam: LocalBatch
+constexpr UINT WM_APP_RECORD_DONE = WM_APP + 43;
 constexpr UINT_PTR kPlayerTimer = 1;
 constexpr UINT kPlayerTickMs = 250;
 constexpr UINT_PTR kDrivesTimer = 2; // drive plugged or removed: list reloaded once the volume is ready
@@ -186,6 +188,7 @@ struct Item {
     std::wstring page;   // web page of an open catalog result (Website), when `url` is the media itself
     double duration = 0.0;
     bool live = false;
+    bool radio = false; // playback origin, independent of the library the user is browsing
     size_t origin = 0;   // index in the source collection (play queue)
     unsigned depth = 0;  // nested playlists: prevents cycles and endless opening
     enum class Nav { None, Open, Up } nav = Nav::None; // Network list: a folder to open, or the way back
@@ -220,6 +223,16 @@ struct UpdateJob {
     bool favorites = false;          // the radio favorites are being refreshed: they must not change meanwhile
 };
 
+// The worker owns the file until it has flushed and renamed it. Only read its result after joining.
+struct RadioRecording {
+    download::Progress progress;
+    std::filesystem::path saved;
+    HRESULT result = E_PENDING;
+    std::thread worker;
+    std::optional<Clock::time_point> started;
+    LPARAM generation = 0;
+};
+
 struct PlayerView {
     ComPtr<IMFMediaEngine> engine;
     ComPtr<EngineNotify> notify;
@@ -252,6 +265,7 @@ struct PlayerView {
     int volume = 80;
     int savedVolume = 80;
     std::wstring playLabel;
+    std::unique_ptr<RadioRecording> recording;
     bool detachedShown = false;
     bool compact = false; // overlay video window opened by the studio (Player page hidden)
     Source source = Source::Radio;
@@ -759,6 +773,17 @@ const netmedia::Server* FindServer(const PlayerView& view, const std::wstring& i
     return found == view.netServers.end() ? nullptr : &*found;
 }
 
+double EngineDuration(const PlayerView& view) {
+    const double duration = view.engine ? view.engine->GetDuration() : std::nan("");
+    return std::isfinite(duration) && duration > 0 ? duration : 0.0;
+}
+
+bool CanRecord(const PlayerView& view) {
+    return view.source == Source::Radio && view.current.radio && view.engine && view.loaded && Playing(view) &&
+           !view.video && !view.casting && !view.viaProxy && (view.current.live || EngineDuration(view) == 0) &&
+           download::DirectLink(view.current.url);
+}
+
 void UpdateControls(HWND dlg, PlayerView& view) {
     const bool playing = Playing(view);
     const std::wstring label = playing ? Tr(L"Pause") : Tr(L"Play");
@@ -767,6 +792,10 @@ void UpdateControls(HWND dlg, PlayerView& view) {
         SetButton(dlg, IDC_PLAYER_PLAY, label, playing ? L'\uE769' : L'\uE768');
     }
     EnableWindow(GetDlgItem(dlg, IDC_PLAYER_STOP), view.engine || view.webActive || view.casting.has_value());
+    const bool radio = view.source == Source::Radio && !view.video && !view.webActive;
+    ShowWindow(GetDlgItem(dlg, IDC_PLAYER_RECORD), radio ? SW_SHOWNA : SW_HIDE);
+    ShowWindow(GetDlgItem(dlg, IDC_PLAYER_SUBTITLES), radio ? SW_HIDE : SW_SHOWNA);
+    EnableWindow(GetDlgItem(dlg, IDC_PLAYER_RECORD), view.recording ? !view.recording->progress.cancel.Cancelled() : CanRecord(view));
     EnableWindow(GetDlgItem(dlg, IDC_PLAYER_SUBTITLES), view.engine && view.video);
     EnableWindow(GetDlgItem(dlg, IDC_PLAYER_CAST), !view.castBusy);
     const HWND panel = Panel(dlg);
@@ -808,7 +837,72 @@ void UpdateControls(HWND dlg, PlayerView& view) {
     EnableWindow(GetDlgItem(dlg, IDC_PLAYER_ENQUEUE), enqueue);
 }
 
+void StopRecording(PlayerView& view) {
+    if (view.recording) view.recording->progress.cancel.Cancel();
+}
+
+void RecordingDone(HWND dlg, PlayerView& view) {
+    auto job = std::move(view.recording);
+    if (!job) return;
+    job->worker.join();
+    if (view.closing) return;
+    SetButton(dlg, IDC_PLAYER_RECORD, Tr(L"Record"), L'\uE7C8');
+    std::wstring message;
+    if (job->result == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED))
+        message = Tr(L"This station does not provide a supported audio stream.");
+    else if (FAILED(job->result) && job->result != HRESULT_FROM_WIN32(ERROR_CANCELLED))
+        message = TrFormat(L"%ls: Windows error 0x%08lX.", Tr(L"Record"), static_cast<unsigned long>(job->result));
+    if (!job->saved.empty()) {
+        if (!message.empty()) message += L" ";
+        message += TrFormat(L"Saved: %ls", job->saved.c_str());
+    }
+    if (!message.empty()) {
+        // A new station owns the player status; report the previous recording in the studio footer.
+        if (job->generation == view.generation) SetStatus(dlg, message);
+        else Notice(dlg, message);
+    } else if (job->generation == view.generation && view.engine && Playing(view)) {
+        SetStatus(dlg, TrFormat(L"Playing: %ls", view.current.title.c_str()));
+    }
+    UpdateControls(dlg, view);
+}
+
+void ToggleRecording(HWND dlg, PlayerView& view) {
+    if (view.recording) {
+        StopRecording(view);
+        UpdateControls(dlg, view);
+        return;
+    }
+    if (!CanRecord(view)) return;
+    auto job = std::make_unique<RadioRecording>();
+    job->generation = view.generation;
+    try {
+        job->worker = std::thread([dlg, state = job.get(), url = view.current.url, title = view.current.title] {
+            PWSTR music = nullptr;
+            state->result = SHGetKnownFolderPath(FOLDERID_Music, KF_FLAG_DONT_VERIFY, nullptr, &music);
+            if (SUCCEEDED(state->result)) {
+                try {
+                    state->result = download::RecordRadio(url, title, std::filesystem::path(music) / L"Radio",
+                                                          state->progress, state->saved);
+                } catch (const std::bad_alloc&) {
+                    state->result = E_OUTOFMEMORY;
+                } catch (const std::filesystem::filesystem_error& error) {
+                    state->result = HRESULT_FROM_WIN32(error.code().value());
+                }
+            }
+            CoTaskMemFree(music);
+            PostMessageW(dlg, WM_APP_RECORD_DONE, 0, reinterpret_cast<LPARAM>(state));
+        });
+    } catch (const std::system_error& error) {
+        SetStatus(dlg, TrFormat(L"%ls: Windows error 0x%08lX.", Tr(L"Record"), static_cast<unsigned long>(error.code().value())));
+        return;
+    }
+    view.recording = std::move(job);
+    SetButton(dlg, IDC_PLAYER_RECORD, Tr(L"Stop REC"), L'\uE71A');
+    SetStatus(dlg, TrFormat(L"Connecting to %ls…", view.current.title.c_str()));
+}
+
 void CloseEngine(PlayerView& view) {
+    StopRecording(view);
     ++view.generation;
     if (view.notify) view.notify->Detach();
     if (view.engine) view.engine->Shutdown();
@@ -918,11 +1012,6 @@ void FitVideo(HWND dlg, PlayerView& view, bool force) {
     engine->UpdateVideoStream(nullptr, &client, &black);
 }
 
-double EngineDuration(const PlayerView& view) {
-    const double duration = view.engine ? view.engine->GetDuration() : std::nan("");
-    return std::isfinite(duration) && duration > 0 ? duration : 0.0;
-}
-
 bool EngineLive(const PlayerView& view) { return view.engine && view.loaded && std::isinf(view.engine->GetDuration()); }
 
 bool WebLive(const PlayerView& view) {
@@ -1009,6 +1098,7 @@ void PlayEntries(HWND dlg, PlayerView& view, std::vector<media::Entry> entries, 
         item.title = !entry.title.empty() ? std::move(entry.title) : !base.title.empty() ? base.title : media::LinkTitle(entry.url);
         item.url = std::move(entry.url);
         item.live = base.live;
+        item.radio = base.radio;
         item.depth = base.depth + 1;
         items.push_back(std::move(item));
     }
@@ -1219,6 +1309,7 @@ void PlayItem(HWND dlg, PlayerView& view, Item item) {
 
 void PlayLink(HWND dlg, PlayerView& view, std::wstring_view text) {
     Item item;
+    item.radio = view.source == Source::Radio;
     item.url = media::NormalizeLink(text);
     SetText(dlg, IDC_PLAYER_URL, item.url);
     view.context = Context::None;
@@ -1329,9 +1420,11 @@ void EngineEvent(HWND dlg, PlayerView& view, DWORD event) {
         if (!view.engine->IsPaused()) SetStatus(dlg, Tr(L"Buffering…"));
         break;
     case MF_MEDIA_ENGINE_EVENT_PAUSE:
+        StopRecording(view);
         if (!view.casting && !view.engine->IsEnded()) SetStatus(dlg, Tr(L"Paused."));
         break;
     case MF_MEDIA_ENGINE_EVENT_ENDED:
+        StopRecording(view);
         if (AdvanceAfterEnd(dlg, view)) return;
         SetStatus(dlg, Tr(L"Playback finished."));
         break;
@@ -1431,6 +1524,11 @@ void ShowTime(HWND dlg, double position, double duration, bool live) {
 void Tick(HWND dlg, PlayerView& view) {
     if (!view.engine && !view.webActive) return;
     const Clock::time_point now = Clock::now();
+    if (view.recording && view.recording->progress.done && !view.recording->progress.cancel.Cancelled()) {
+        if (!view.recording->started) view.recording->started = now;
+        const auto elapsed = std::chrono::duration<double>(now - *view.recording->started).count();
+        SetStatus(dlg, TrFormat(L"Recording: %ls", media::FormatTime(elapsed).c_str()));
+    }
     const bool playing = Playing(view);
     const double duration = CurrentDuration(view);
     double position = 0.0;
@@ -1523,7 +1621,7 @@ void RefreshRows(HWND dlg, PlayerView& view) {
     case Source::Radio:
         for (const auto& station : view.stations)
             rows.push_back({.title = station.name, .url = station.url, .label = media::StationLabel(station),
-                            .uuid = station.uuid, .live = true});
+                            .uuid = station.uuid, .live = true, .radio = true});
         break;
     case Source::Tv: {
         // The group repeats the country in a country list: shown only when the list has several.
@@ -3134,6 +3232,7 @@ void ShowGenre(HWND dlg, const wchar_t* label) {
 }
 
 void ApplySource(HWND dlg, PlayerView& view, Source source) {
+    if (source != view.source) StopRecording(view);
     StopUpdate(dlg, view);
     view.source = source;
     view.hint.clear();
@@ -3465,6 +3564,7 @@ void Destroy(HWND dlg, PlayerView* view) {
     view->closing = true;
     video::Attach(Panel(dlg));
     ResetMedia(dlg, *view);
+    if (view->recording) RecordingDone(dlg, *view);
     if (view->web) view->web->Close();
     if (view->scanCancel) view->scanCancel->store(true);
     if (view->netCancel) view->netCancel->store(true);
@@ -3635,6 +3735,7 @@ INT_PTR Command(HWND dlg, PlayerView& view, int id, int code) {
     case IDC_PLAYER_TEST_LINK: TestLink(dlg, view); break;
     case IDC_PLAYER_PLAY: TogglePlay(dlg, view); break;
     case IDC_PLAYER_STOP: Stop(dlg, view); break;
+    case IDC_PLAYER_RECORD: ToggleRecording(dlg, view); break;
     case IDC_PLAYER_PREVIOUS: Skip(dlg, view, -1); break;
     case IDC_PLAYER_NEXT: Skip(dlg, view, 1); break;
     case IDC_PLAYER_SUBTITLES: SubtitlesMenu(dlg, view); break;
@@ -3687,6 +3788,10 @@ INT_PTR CALLBACK PlayerProc(HWND dlg, UINT message, WPARAM wParam, LPARAM lParam
     case WM_DESTROY:
         if (auto* view = ViewOf(dlg)) Destroy(dlg, view);
         return FALSE;
+    case WM_APP_RECORD_DONE:
+        if (auto* view = ViewOf(dlg); view && reinterpret_cast<LPARAM>(view->recording.get()) == lParam)
+            RecordingDone(dlg, *view);
+        return TRUE;
     case WM_WINDOWPOSCHANGED:
         if (auto* view = ViewOf(dlg)) {
             const auto* position = reinterpret_cast<const WINDOWPOS*>(lParam);

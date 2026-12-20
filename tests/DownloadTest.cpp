@@ -101,6 +101,26 @@ int wmain() {
         hr = download::Convert(wave, audio, encode);
         const auto mp3 = Bytes(audio);
         check(SUCCEEDED(hr) && mp3.size() > 1000 && (mp3.starts_with("ID3") || static_cast<unsigned char>(mp3[0]) == 255), "WAV to MP3", hr);
+        fs::path recorded;
+        download::Progress radio;
+        hr = server.Serve(audio, L"127.0.0.1", url);
+        if (SUCCEEDED(hr)) hr = download::RecordRadio(url, L"Test:FM/1", root / L"Radio", radio, recorded);
+        check(hr == S_OK && recorded.parent_path() == root / L"Radio" && recorded.filename().wstring().starts_with(L"Test_FM_1 - ") &&
+              recorded.extension() == L".mp3" && Bytes(recorded) == mp3, "radio keeps original MP3 in a new folder", hr);
+        server.Close();
+        if (!recorded.empty()) fs::remove(recorded);
+        check(download::RecordRadio(url, L"Test", root / L"Radio", stopped, recorded) == HRESULT_FROM_WIN32(ERROR_CANCELLED) &&
+              recorded.empty(), "stopping before connection leaves no recording");
+        const auto live = root / L"live.mp3";
+        const std::string frame = std::string("\xff\xfb\x90\x64") + std::string(413, '\0');
+        std::ofstream(live, std::ios::binary) << frame.substr(160) << frame << frame;
+        download::Progress joined;
+        hr = server.Serve(live, L"127.0.0.1", url);
+        if (SUCCEEDED(hr)) hr = download::RecordRadio(url, L"Live", root / L"Radio", joined, recorded);
+        check(hr == S_OK && Bytes(recorded) == frame + frame && joined.done == 2 * frame.size(),
+              "radio joins a running station at the first complete MP3 frame", hr);
+        server.Close();
+        if (!recorded.empty()) fs::remove(recorded);
         // Every other output format is recognized by its magic bytes within the first 4 bytes (the MP4 box type sits at
         // offset 4); the progress must end at 100 percent. The WAV target is converted from the MP3 to prove decoding.
         for (const auto& [name, signature] : std::initializer_list<std::pair<const char*, const char*>>{
@@ -134,6 +154,10 @@ int wmain() {
         hr = server.Serve(wave, L"127.0.0.1", url);
         if (SUCCEEDED(hr)) hr = download::Save(url, root / L"bad.wav", copy);
         check(hr == HRESULT_FROM_WIN32(ERROR_INVALID_DATA) && !fs::exists(root / L"bad.wav"), "reject a fake WAV", hr);
+        download::Progress badRadio;
+        hr = download::RecordRadio(url, L"Not audio", root / L"Radio", badRadio, recorded);
+        check(hr == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED) && recorded.empty() && fs::is_empty(root / L"Radio"),
+              "a station serving HTML creates no recording", hr);
         // After all the failures and cancellations above, no temporary file with the Maximus- prefix may remain.
         for (const auto& file : fs::directory_iterator(root))
             check(!file.path().filename().wstring().starts_with(L"Maximus-"), "no partial output");

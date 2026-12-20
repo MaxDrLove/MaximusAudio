@@ -2864,3 +2864,13 @@ msgid "Saving the output options"
 msgstr "Ausgabeoptionen werden gespeichert"
 msgid "Opening the output options"
 msgstr "Ausgabeoptionen werden geöffnet"
+
+# Player: radio recording.
+msgid "Record"
+msgstr "Aufnehmen"
+msgid "Stop REC"
+msgstr "REC stoppen"
+msgid "Recording: %ls"
+msgstr "Aufnahme: %ls"
+msgid "This station does not provide a supported audio stream."
+msgstr "Dieser Sender bietet keinen unterstützten Audiostream an."

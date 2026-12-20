@@ -2412,3 +2412,13 @@ msgid "Saving the output options"
 msgstr "출력 옵션 저장 중"
 msgid "Opening the output options"
 msgstr "출력 옵션 여는 중"
+
+# Player: radio recording.
+msgid "Record"
+msgstr "녹음"
+msgid "Stop REC"
+msgstr "녹음 중지"
+msgid "Recording: %ls"
+msgstr "녹음 중: %ls"
+msgid "This station does not provide a supported audio stream."
+msgstr "이 방송국은 지원되는 오디오 스트림을 제공하지 않습니다."

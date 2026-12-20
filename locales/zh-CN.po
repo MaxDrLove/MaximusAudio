@@ -2406,3 +2406,13 @@ msgid "Saving the output options"
 msgstr "正在保存输出选项"
 msgid "Opening the output options"
 msgstr "正在打开输出选项"
+
+# Player: radio recording.
+msgid "Record"
+msgstr "录音"
+msgid "Stop REC"
+msgstr "停止录音"
+msgid "Recording: %ls"
+msgstr "正在录音：%ls"
+msgid "This station does not provide a supported audio stream."
+msgstr "此电台没有提供受支持的音频流。"

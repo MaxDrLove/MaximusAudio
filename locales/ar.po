@@ -2404,3 +2404,13 @@ msgid "Saving the output options"
 msgstr "جارٍ حفظ خيارات الإخراج"
 msgid "Opening the output options"
 msgstr "جارٍ فتح خيارات الإخراج"
+
+# Player: radio recording.
+msgid "Record"
+msgstr "تسجيل"
+msgid "Stop REC"
+msgstr "إيقاف التسجيل"
+msgid "Recording: %ls"
+msgstr "التسجيل: %ls"
+msgid "This station does not provide a supported audio stream."
+msgstr "لا توفر هذه المحطة بثًا صوتيًا مدعومًا."

@@ -1,6 +1,6 @@
 // Implementation of the download and conversion helpers declared in MediaDownload.h. Downloads use the shared WinHTTP
 // stream (Network.h); conversions use the WinRT MediaTranscoder. Both write to a temporary sibling file of the
-// destination and only move it onto the destination once complete, so a failure or cancel leaves no partial file.
+// destination. Radio recordings also use this mechanism, but a user stop finalizes the file instead of deleting it.
 #include "MediaDownload.h"
 #include "IptvUpdate.h"
 #include "MediaFormats.h"
@@ -56,9 +56,9 @@ struct Output {
     }
     // Moves the finished temp file to its final name. An empty file is rejected as invalid, and MoveFileEx without
     // MOVEFILE_REPLACE_EXISTING fails if the user created the destination in the meantime, so nothing is overwritten.
-    HRESULT Commit(const fs::path& destination, Progress& progress) {
+    HRESULT Commit(const fs::path& destination, Progress* progress) {
         Close();
-        if (progress.cancel.Cancelled()) return kCancelled;
+        if (progress && progress->cancel.Cancelled()) return kCancelled;
         WIN32_FILE_ATTRIBUTE_DATA info{};
         if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &info)) return HRESULT_FROM_WIN32(GetLastError());
         if (!info.nFileSizeHigh && !info.nFileSizeLow) return kInvalid;
@@ -129,21 +129,14 @@ bool DirectLink(std::wstring_view url) {
     return media::IsWebLink(url) && media::ClassifyLink(url) == media::LinkKind::Stream;
 }
 
-// Downloads `url` to `destination`. Flow: follow at most 5 redirects by hand (an https link may not be downgraded to
-// http), require a Content-Length or chunked reply, cap the size at 16 GiB, and sniff the first 4 KiB so an HTML error
-// page saved under a media name is rejected. A short read against Content-Length counts as a failed transfer.
-HRESULT Save(std::wstring url, const fs::path& destination, Progress& progress) {
-    if (progress.cancel.Cancelled()) return kCancelled;
-    if (!DirectLink(url)) return E_INVALIDARG;
-    Output output;
-    HRESULT hr = output.Create(destination);
-    if (FAILED(hr)) return hr;
-    net::HttpStream stream;
+namespace {
+// Follow at most five redirects, never from HTTPS to plain HTTP.
+HRESULT OpenMedia(net::HttpStream& stream, std::wstring url, net::Cancellation& cancel) {
     for (int hop = 0;; ++hop) {
-        hr = stream.OpenDownload(url, progress.cancel);
+        const HRESULT hr = stream.OpenDownload(url, cancel);
         if (FAILED(hr)) return hr;
         const DWORD status = stream.Status();
-        if (status == 200) break;
+        if (status == 200) return S_OK;
         const auto location = stream.Header(L"Location");
         if (hop == 5 || location.empty() || (status != 301 && status != 302 && status != 303 && status != 307 && status != 308))
             return HRESULT_FROM_WIN32(ERROR_BAD_NET_RESP);
@@ -152,6 +145,113 @@ HRESULT Save(std::wstring url, const fs::path& destination, Progress& progress) 
             return E_ACCESSDENIED;
         url = std::move(next);
     }
+}
+
+HRESULT WriteChunk(HANDLE file, const char* bytes, DWORD count) {
+    DWORD written = 0;
+    if (!WriteFile(file, bytes, count, &written, nullptr)) return HRESULT_FROM_WIN32(GetLastError());
+    return written == count ? S_OK : HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
+}
+
+std::wstring_view AudioFrame(std::string_view bytes) {
+    const auto b = reinterpret_cast<const unsigned char*>(bytes.data());
+    if (bytes.size() < 7 || b[0] != 0xff) return {};
+    if ((b[1] & 0xf6) == 0xf0 && (b[2] & 0x3c) < 0x34) return L".aac";
+    if ((b[1] & 0xe6) == 0xe2 && (b[1] & 0x18) != 0x08 && (b[2] & 0x0c) != 0x0c && (b[2] & 0xf0) != 0xf0)
+        return L".mp3";
+    return {};
+}
+
+// Station URLs often have no extension. Only skip a partial first frame if the station declares the same codec.
+std::wstring_view RadioExtension(std::string_view& bytes, const std::wstring& type) {
+    if (bytes.size() < 16) return {};
+    if (bytes.starts_with("fLaC")) return L".flac";
+    if (bytes.starts_with("OggS") && (bytes.find("OpusHead") != bytes.npos || bytes.find("\x01vorbis") != bytes.npos))
+        return L".ogg";
+    const bool aac = !_wcsicmp(type.c_str(), L"audio/aac") || !_wcsicmp(type.c_str(), L"audio/aacp");
+    if (bytes.starts_with("ID3") && bytes[3] >= 2 && bytes[3] <= 4) return aac ? L".aac" : L".mp3";
+    if (const auto ext = AudioFrame(bytes); !ext.empty()) return ext;
+    if (!aac && _wcsicmp(type.c_str(), L"audio/mpeg") && _wcsicmp(type.c_str(), L"audio/mp3")) return {};
+    for (size_t i = 1; i < bytes.size(); ++i) {
+        const auto ext = AudioFrame(bytes.substr(i));
+        if (ext == (aac ? L".aac" : L".mp3")) {
+            bytes.remove_prefix(i);
+            return ext;
+        }
+    }
+    return {};
+}
+}
+
+HRESULT RecordRadio(std::wstring url, std::wstring_view station, const fs::path& folder, Progress& progress, fs::path& saved) {
+    saved.clear();
+    if (!DirectLink(url) || !folder.is_absolute()) return E_INVALIDARG;
+    if (progress.cancel.Cancelled()) return kCancelled;
+    net::HttpStream stream;
+    HRESULT hr = OpenMedia(stream, std::move(url), progress.cancel);
+    if (FAILED(hr)) return hr;
+    // OpenDownload never requests ICY metadata. Refuse unsolicited interleaving rather than corrupting the file.
+    const auto interval = stream.Header(L"icy-metaint");
+    if (!interval.empty() && interval != L"0") return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
+    auto type = stream.Header(L"Content-Type");
+    type = type.substr(0, type.find(L';'));
+
+    std::array<char, 32768> buffer;
+    DWORD size = 0;
+    std::string_view chunk;
+    std::wstring_view ext;
+    while (size < 2048) {
+        DWORD read = 0;
+        hr = stream.Read(buffer.data() + size, 2048 - size, read);
+        if (FAILED(hr)) return hr;
+        size += read;
+        if (read && size < 512) continue;
+        chunk = {buffer.data(), size};
+        ext = RadioExtension(chunk, type);
+        if (!ext.empty() || !read) break;
+    }
+    if (ext.empty()) return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    if (ec) return HRESULT_FROM_WIN32(ec.value());
+    SYSTEMTIME now{};
+    GetLocalTime(&now);
+    wchar_t stamp[40]{};
+    swprintf_s(stamp, L" - %04u-%02u-%02u %02u-%02u-%02u-%03u", now.wYear, now.wMonth, now.wDay,
+               now.wHour, now.wMinute, now.wSecond, now.wMilliseconds);
+    const auto destination = folder / (SafeFileName(station) + stamp + std::wstring(ext));
+    Output output;
+    hr = output.Create(destination);
+    if (FAILED(hr)) return hr;
+    for (;;) {
+        hr = WriteChunk(output.handle, chunk.data(), static_cast<DWORD>(chunk.size()));
+        if (FAILED(hr)) break;
+        progress.done += chunk.size();
+        if (progress.cancel.Cancelled()) break;
+        hr = stream.Read(buffer.data(), static_cast<DWORD>(buffer.size()), size);
+        if (hr == kCancelled) hr = S_OK;
+        if (FAILED(hr) || !size) break;
+        chunk = {buffer.data(), size};
+    }
+    // A dropped connection must not discard hours of successfully recorded audio.
+    if (!progress.done) return hr;
+    if (!FlushFileBuffers(output.handle)) return HRESULT_FROM_WIN32(GetLastError());
+    const HRESULT committed = output.Commit(destination, nullptr);
+    if (FAILED(committed)) return committed;
+    saved = destination;
+    return hr;
+}
+
+// Unlike radio, a file download must complete and match the advertised length.
+HRESULT Save(std::wstring url, const fs::path& destination, Progress& progress) {
+    if (progress.cancel.Cancelled()) return kCancelled;
+    if (!DirectLink(url)) return E_INVALIDARG;
+    Output output;
+    HRESULT hr = output.Create(destination);
+    if (FAILED(hr)) return hr;
+    net::HttpStream stream;
+    hr = OpenMedia(stream, std::move(url), progress.cancel);
+    if (FAILED(hr)) return hr;
     constexpr uint64_t limit = 16ull << 30;
     const auto length = stream.Header(L"Content-Length");
     uint64_t expected = 0;
@@ -184,15 +284,14 @@ HRESULT Save(std::wstring url, const fs::path& destination, Progress& progress) 
         }
         if (!read) break;
         if (size + read > limit) return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
-        DWORD written = 0;
-        if (!WriteFile(output.handle, buffer.data(), read, &written, nullptr)) return HRESULT_FROM_WIN32(GetLastError());
-        if (written != read) return HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
+        hr = WriteChunk(output.handle, buffer.data(), read);
+        if (FAILED(hr)) return hr;
         size += read;
         progress.done = size;
     }
     if (!size || (expected && size != expected)) return HRESULT_FROM_WIN32(ERROR_HANDLE_EOF);
     if (!FlushFileBuffers(output.handle)) return HRESULT_FROM_WIN32(GetLastError());
-    return output.Commit(destination, progress);
+    return output.Commit(destination, &progress);
 }
 
 // Converts a local media file to the format implied by the destination extension. The WinRT transcoder needs an
@@ -213,7 +312,7 @@ HRESULT Convert(const fs::path& source, const fs::path& destination, Progress& p
         hr = progress.cancel.Cancelled() ? kCancelled : error.code().value;
     }
     RoUninitialize();
-    return FAILED(hr) ? hr : output.Commit(destination, progress);
+    return FAILED(hr) ? hr : output.Commit(destination, &progress);
 }
 
 } // namespace maximus_studio::download

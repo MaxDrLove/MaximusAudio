@@ -2406,3 +2406,13 @@ msgid "Saving the output options"
 msgstr "กำลังบันทึกตัวเลือกเอาต์พุต"
 msgid "Opening the output options"
 msgstr "กำลังเปิดตัวเลือกเอาต์พุต"
+
+# Player: radio recording.
+msgid "Record"
+msgstr "บันทึกเสียง"
+msgid "Stop REC"
+msgstr "หยุดบันทึก"
+msgid "Recording: %ls"
+msgstr "กำลังบันทึก: %ls"
+msgid "This station does not provide a supported audio stream."
+msgstr "สถานีนี้ไม่มีสตรีมเสียงที่รองรับ"

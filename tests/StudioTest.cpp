@@ -669,6 +669,7 @@ bool PlayerPlaysLocalFile(HWND dlg) {
     const std::wstring playing = TrFormat(L"Playing: %ls", title.c_str());
     karaoke::Snapshot snapshot;
     const bool played = PumpUntil([&] { return ItemText(player, IDC_PLAYER_STATUS) == playing; }, 8000) &&
+                        !IsWindowEnabled(GetDlgItem(player, IDC_PLAYER_RECORD)) &&
                         IsWindowEnabled(GetDlgItem(player, IDC_PLAYER_STOP)) &&
                         PumpUntil([&] {
                             snapshot = {};
@@ -2721,6 +2722,8 @@ bool MediaPages(HWND dlg) {
     const auto rows = [player] { return SendDlgItemMessageW(player, IDC_PLAYER_STATIONS, LB_GETCOUNT, 0, 0); };
     if (SendMessageW(source, CB_GETCOUNT, 0, 0) != kSourceCount || SendMessageW(source, CB_GETCURSEL, 0, 0) != 0)
         return Fail("twelve player sources, radio by default");
+    if (!shown(IDC_PLAYER_RECORD) || shown(IDC_PLAYER_SUBTITLES) || IsWindowEnabled(GetDlgItem(player, IDC_PLAYER_RECORD)))
+        return Fail("Radio shows Record, disabled until a station is playing");
     SetWindowTextW(url, L"https://radio.exemple.com/live.mp3");
     SendDlgItemMessageW(player, IDC_PLAYER_ENQUEUE, BM_CLICK, 0, 0);
     if (status() != TrFormat(L"“%ls” added to the queue.", L"live")) return Fail("link added to the queue");
@@ -2776,6 +2779,8 @@ bool MediaPages(HWND dlg) {
 
     pick(1);
     const iptv::Country* home = iptv::HomeCountry();
+    if (shown(IDC_PLAYER_RECORD) || !shown(IDC_PLAYER_SUBTITLES))
+        return Fail("TV restores the subtitle control instead of Record");
     const auto enabled = [player](int id) { return IsWindowEnabled(GetDlgItem(player, id)) != FALSE; };
     if (SendDlgItemMessageW(player, IDC_PLAYER_GENRE, CB_GETCOUNT, 0, 0) != builtinLists ||
         chosenList() != (home ? Tr(home->name) : Tr(L"All countries")) || ItemText(player, IDC_PLAYER_REMOVE) != Tr(L"Remove list") ||
