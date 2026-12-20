@@ -7,7 +7,7 @@ Notable changes to Maximus Audio are recorded here. The format follows [Keep a C
 ### Added
 
 - **Player → Radio → Record** saves a direct station stream in `Music\Radio` without re-encoding. Stop REC keeps playback running. The recording also finishes on pause, stop, station or source change, or exit.
-- [Illustrated studio tour](./docs/showcase/README.md) with six screenshots and radio recording instructions.
+- [Illustrated studio tour](./.github/README.md), shown on the GitHub home page, with six screenshots, radio recording and build instructions.
 
 ## [1.0.0.0] - 2026-12-19
 

@@ -1,10 +1,11 @@
-![Maximus Audio — Windows x64 sound studio](./banner.png)
+![Maximus Audio — Windows x64 sound studio](../docs/showcase/banner.png)
 
 <p align="center">
   <a href="#radio">Record live radio</a> ·
   <a href="#studio">Explore the studio</a> ·
   <a href="#windows">Get started</a> ·
-  <a href="#screenshots">Screenshots</a>
+  <a href="#build">Build from source</a> ·
+  <a href="../README.md">User manual</a>
 </p>
 
 **Maximus Audio** brings a Windows media player and sound studio together in one app. Tune in to a radio station, play music from your network, or open a video. Follow along with lyrics, switch to full screen, and shape the sound to suit your setup.
@@ -20,7 +21,7 @@
 2. Select **Record** below the visualizer. The status shows the elapsed recording time.
 3. Select **Stop REC** to save the recording while playback continues.
 
-[![The player recording the Aurora FM demonstration stream. Stop REC and the elapsed-time status are visible.](./screenshots/radio.png)](./screenshots/radio.png)
+[![The player recording the Aurora FM demonstration stream. Stop REC and the elapsed-time status are visible.](../docs/showcase/screenshots/radio.png)](../docs/showcase/screenshots/radio.png)
 
 *The player shown during a local test. The demonstration stations are not bundled with the app.*
 
@@ -38,10 +39,10 @@ Select any screenshot to view it full size.
 <a id="screenshots"></a>
 | 3D spatial sound | Equalizer and profiles |
 | :--- | :--- |
-| [![Room editor with speakers and listening position](./screenshots/spatial.png)](./screenshots/spatial.png) | [![Graphic equalizer with audio profile selection](./screenshots/equalizer.png)](./screenshots/equalizer.png) |
+| [![Room editor with speakers and listening position](../docs/showcase/screenshots/spatial.png)](../docs/showcase/screenshots/spatial.png) | [![Graphic equalizer with audio profile selection](../docs/showcase/screenshots/equalizer.png)](../docs/showcase/screenshots/equalizer.png) |
 | Place speakers and the listening position in your room. Adjust the room dimensions and surfaces to see their effect on distances and reverberation. | Shape your own curve, recall a profile, or use Auto EQ to start with headphone-specific correction. |
 | **Visualizer** | **Karaoke** |
-| [![Disco spectrum with visualizer color controls](./screenshots/visualizer.png)](./screenshots/visualizer.png) | [![Synchronized lyrics and karaoke preview](./screenshots/karaoke.png)](./screenshots/karaoke.png) |
+| [![Disco spectrum with visualizer color controls](../docs/showcase/screenshots/visualizer.png)](../docs/showcase/screenshots/visualizer.png) | [![Synchronized lyrics and karaoke preview](../docs/showcase/screenshots/karaoke.png)](../docs/showcase/screenshots/karaoke.png) |
 | Choose a visualizer style and palette. Double-click the tray icon to go full screen. | Show lyrics in the visualizer and adjust their timing if the words appear too early or too late. |
 
 <details>
@@ -49,15 +50,28 @@ Select any screenshot to view it full size.
 
 For example, apply chorus to your microphone without affecting your music. Adjust output balance, switch to mono, swap left and right channels, or set the limiter ceiling.
 
-[![Audio effects with separate output and microphone controls](./screenshots/effects.png)](./screenshots/effects.png)
+[![Audio effects with separate output and microphone controls](../docs/showcase/screenshots/effects.png)](../docs/showcase/screenshots/effects.png)
 
 </details>
 
 <a id="windows"></a>
 ## Get started on Windows
 
-**The studio alone** is enough to play media, record radio, and explore the visualizers. After installation, launch Maximus Audio from the Start menu. The studio opens on the Player. Closing its window hides it in the notification area so radio playback continues. To quit, right-click the tray icon and select **Exit**.
+**The studio alone** is enough to play media, record radio, and explore the visualizers. No prebuilt installer is published here: [build the installation package](#build), then launch Maximus Audio from the Start menu. The studio opens on the Player. Closing its window hides it in the notification area so radio playback continues. To quit, right-click the tray icon and select **Exit**.
 
 The optional **MaximusAPO** effects pack adds system-wide sound processing on compatible audio devices. On Windows 11 version 24H2 or later, install the pack, then select Maximus Audio in the device’s Windows audio enhancements.
 
-This repository contains the illustrated product tour and screenshots—not an installer or the application source code.
+<a id="build"></a>
+## Build from source
+
+You need Windows x64, Visual Studio 2022 with the x64 C++ tools, the Windows SDK 10.0.26100 or later, CMake 3.21 or later, and Windows PowerShell 5.1. The first configuration downloads the pinned WebView2 SDK and TagLib archives and verifies their SHA-512 hashes.
+
+```powershell
+git clone https://github.com/MaxDrLove/MaximusAudio.git
+cd MaximusAudio
+.\scripts\MaximusAudio.ps1 Release   # build, test and package into dist\Installation; installs nothing
+```
+
+To install, copy the whole `dist\Installation` folder and run `.\MaximusAudio.ps1 Install` from it, or `Install -StudioOnly` to skip the effects pack. `BuildEffectPack` builds the pack. A local build is signed with a self-signed certificate created on your computer; it is not a Microsoft Store release.
+
+Read the [user manual](../README.md) for every feature and installer option, the [contributing guide](../CONTRIBUTING.md) for presets and conventions, the [architecture notes](../docs/Architecture.txt) for the engine, APO and studio, and the [changelog](../CHANGELOG.md).
