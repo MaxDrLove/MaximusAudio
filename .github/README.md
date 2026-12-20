@@ -10,6 +10,8 @@
 
 **Maximus Audio** brings a Windows media player and sound studio together in one app. Tune in to a radio station, play music from your network, or open a video. Follow along with lyrics, switch to full screen, and shape the sound to suit your setup.
 
+**[Download Maximus Audio for Windows x64](https://github.com/MaxDrLove/MaximusAudio/releases/latest)** — the release page includes the installer package, its SHA-256 checksum, and installation steps.
+
 | 8 studio tabs | 26 visualizer styles | 8 spatial modes |
 | :--- | :--- | :--- |
 | Player, equalizer, effects, mixer, and more in one window. | From classic spectrum bars to auroras, with custom colors. | From binaural headphones to room speakers, with the optional effects pack. |
@@ -57,7 +59,7 @@ For example, apply chorus to your microphone without affecting your music. Adjus
 <a id="windows"></a>
 ## Get started on Windows
 
-**The studio alone** is enough to play media, record radio, and explore the visualizers. No prebuilt installer is published here: [build the installation package](#build), then launch Maximus Audio from the Start menu. The studio opens on the Player. Closing its window hides it in the notification area so radio playback continues. To quit, right-click the tray icon and select **Exit**.
+**The studio alone** is enough to play media, record radio, and explore the visualizers. Download `MaximusAudio-1.0.0.0-x64.zip` from the [latest release](https://github.com/MaxDrLove/MaximusAudio/releases/latest) and follow its installation steps, or [build the package yourself](#build). Then launch Maximus Audio from the Start menu. The studio opens on the Player. Closing its window hides it in the notification area so radio playback continues. To quit, right-click the tray icon and select **Exit**.
 
 The optional **MaximusAPO** effects pack adds system-wide sound processing on compatible audio devices. On Windows 11 version 24H2 or later, install the pack, then select Maximus Audio in the device’s Windows audio enhancements.
 

@@ -42,7 +42,7 @@ The studio, the icon menu, the tooltips, the messages, the command line and the 
 
 ## Install or remove
 
-Copy the **whole** `dist\Installation` folder (produced by `Release` or `Package`, see "Build, test and prepare the package") to the target PC, then run the `MaximusAudio.ps1` installer from the package. It is the only place to install, check the status and uninstall: neither the studio nor the icon offers these commands.
+Copy the **whole** `dist\Installation` folder (produced by `Release` or `Package`, see "Build, test and prepare the package") to the target PC, then run the `MaximusAudio.ps1` installer from the package. Each [GitHub release](https://github.com/MaxDrLove/MaximusAudio/releases/latest) provides the same folder as `MaximusAudio-<version>-x64.zip`, built with `BuildEffectPack`; verify it against `SHA256SUMS.txt`, unblock it, then extract it. The installer is the only place to install, check the status and uninstall: neither the studio nor the icon offers these commands.
 
 ```powershell
 .\MaximusAudio.ps1 Status
