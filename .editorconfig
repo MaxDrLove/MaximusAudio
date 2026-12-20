@@ -1,0 +1,27 @@
+# Deliberately minimal: no rule may reformat existing code.
+root = true
+
+[*]
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.md]
+# Two trailing spaces = Markdown line break.
+trim_trailing_whitespace = false
+
+[*.{json,appxmanifest,manifest,resw,svg}]
+indent_size = 2
+
+[.vscode/*.json]
+indent_size = 4
+
+# Read by Windows tools: CRLF required.
+[*.{inf,ps1}]
+end_of_line = crlf
+
+[*.ps1]
+# ASCII only, no BOM: Windows PowerShell 5.1 reads scripts without a BOM as ANSI, and CMake inserts
+# WindowsAudio.ps1 in the middle of the shipped manager before signing it.
+charset = unset

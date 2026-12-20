@@ -1,0 +1,54 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    { "name": "vs2019", "inherits": "release", "generator": "Visual Studio 16 2019", "displayName": "Visual Studio 2019 16.11 x64", "binaryDir": "${sourceDir}/build/vs2019" },
+    { "name": "vs2022", "inherits": "release", "generator": "Visual Studio 17 2022", "displayName": "Visual Studio 2022 x64", "binaryDir": "${sourceDir}/build/vs2022" },
+    { "name": "vs2026", "inherits": "release", "generator": "Visual Studio 18 2026", "displayName": "Visual Studio 2026 x64", "binaryDir": "${sourceDir}/build/vs2026" },
+    {
+      "name": "release",
+      "displayName": "Release x64 (signed)",
+      "description": "Same cache and options as scripts\\MaximusAudio.ps1 Build: studio, APO, tests, Authenticode signing.",
+      "binaryDir": "${sourceDir}/build/cache",
+      "architecture": { "value": "x64", "strategy": "set" },
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Release",
+        "MAXIMUS_BUILD_APO": "ON",
+        "BUILD_TESTING": "ON",
+        "MAXIMUS_SIGN": "ON"
+      }
+    },
+    {
+      "name": "unsigned",
+      "inherits": "release",
+      "displayName": "Release x64 (unsigned)",
+      "description": "Build and tests without a certificate (nothing is created in Cert:\\CurrentUser\\My). Do not distribute: Windows may refuse an unsigned APO.",
+      "binaryDir": "${sourceDir}/build/unsigned",
+      "cacheVariables": { "MAXIMUS_SIGN": "OFF" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "vs2019", "configurePreset": "vs2019", "configuration": "Release" },
+    { "name": "vs2022", "configurePreset": "vs2022", "configuration": "Release" },
+    { "name": "vs2026", "configurePreset": "vs2026", "configuration": "Release" },
+    { "name": "release", "configurePreset": "release", "configuration": "Release" },
+    { "name": "unsigned", "configurePreset": "unsigned", "configuration": "Release" }
+  ],
+  "testPresets": [
+    { "name": "vs2019", "inherits": "release", "configurePreset": "vs2019" },
+    { "name": "vs2022", "inherits": "release", "configurePreset": "vs2022" },
+    { "name": "vs2026", "inherits": "release", "configurePreset": "vs2026" },
+    {
+      "name": "release",
+      "configurePreset": "release",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    {
+      "name": "unsigned",
+      "inherits": "release",
+      "configurePreset": "unsigned"
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+MAXIMUS AUDIO - THIRD-PARTY NOTICES
+===================================
+
+Maximus Audio includes the third-party components in sections 1 and 5 and
+acknowledges the design reference in section 2. Other software is part of
+Windows or is reached as an online service.
+
+
+1. Microsoft Edge WebView2 SDK (static loader WebView2LoaderStatic.lib)
+-----------------------------------------------------------------------
+
+Linked into MaximusAudio.exe to host the official YouTube, SoundCloud and
+Twitch players. The WebView2 runtime itself is installed by Windows or by
+Microsoft and is not redistributed with Maximus Audio.
+
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * The name of Microsoft Corporation, or the names of its contributors
+may not be used to endorse or promote products derived from this
+software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+2. AutoEQ design reference
+--------------------------
+
+The Auto EQ optimizer is an independent implementation informed by the
+documented approach and room-equalization defaults of AutoEQ:
+https://github.com/pierreaubert/autoEQ
+
+The referenced AutoEQ project is licensed under GPL-3.0-or-later. No AutoEQ
+source code is copied, linked, or distributed with Maximus Audio; the
+reference is acknowledged for its published method and documented defaults.
+
+Headphone preset data (separate from the room optimizer)
+-------------------------------------------------------
+
+The offline catalogs contain parametric EQ settings and reference target
+curves from Jaakko Pasanen's AutoEq project. Model names and measurement
+sources are preserved. Alternate sources and legacy presets are labelled.
+Files are repacked into local tables; the engine limits unsupported gains,
+frequencies and Q values. No measured headphone responses, recordings or
+third-party code are included in these catalogs.
+https://github.com/jaakkopasanen/AutoEq/tree/7ae0f56d53074872b028649617a22bbb4232feb7/results
+https://github.com/jaakkopasanen/AutoEq/tree/7ae0f56d53074872b028649617a22bbb4232feb7/targets
+Legacy presets (2.0.0):
+https://github.com/jaakkopasanen/AutoEq/tree/da623ead96b0f3be59912df85461f48088d99560/results
+
+MIT License
+
+Copyright (c) 2018-2022 Jaakko Pasanen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+3. Codecs
+---------
+
+Maximus Audio ships no audio or video decoder (no FFmpeg, no GPL code, no
+patent-licensed codec). Playback uses Windows Media Foundation. HEVC, VP9,
+AV1, MPEG-2 and Web Media (Opus, Vorbis, WebM) support comes from the
+official Microsoft Store extensions, licensed by Microsoft to the user.
+
+
+4. Online services
+------------------
+
+The following services are used only when the user asks for them. Their
+names and trademarks belong to their owners; Maximus Audio is not affiliated
+with, endorsed by or sponsored by them. YouTube, SoundCloud and Twitch use
+their official players with their controls, advertising and attributions.
+Download is for direct media files that the user has permission to save.
+
+- YouTube (Google LLC): YouTube API Services Terms of Service and Developer
+  Policies, https://developers.google.com/youtube/terms/api-services-terms-of-service
+  YouTube Terms of Service, https://www.youtube.com/t/terms
+  Google Privacy Policy, https://policies.google.com/privacy
+- SoundCloud: API Terms of Use, https://developers.soundcloud.com/docs/api/terms-of-use
+  SoundCloud states that its public APIs generally cannot be used for
+  commercial use cases without its agreement.
+- Twitch (Twitch Interactive, Inc.): Developer Agreement,
+  https://www.twitch.tv/p/legal/developer-agreement/
+- Radio Browser: free community station directory, https://www.radio-browser.info
+- LRCLIB: free lyrics database, https://lrclib.net
+
+API keys are supplied by the user and stored encrypted for the user's
+Windows account (DPAPI). IPTV channel lists are supplied by the user; none
+is included.
+
+
+5. TagLib 2.3.2
+---------------
+
+Copyright Scott Wheeler and the TagLib contributors. Linked statically
+into MaximusAudio.exe for metadata and cover art. TagLib is used under the
+Mozilla Public License 1.1 (TagLib-MPL.txt). The MPL governs the TagLib
+source; Maximus Audio's terms do not restrict your rights to that source.
+The complete, unmodified release is included as TagLib-source.tar.gz,
+including copyright notices, COPYING.MPL and UTF8-CPP's Boost Software
+License 1.0 (3rdparty/utfcpp/LICENSE). Source is also available at:
+https://github.com/taglib/taglib/releases/download/v2.3.2/taglib-2.3.2.tar.gz

@@ -1,0 +1,1256 @@
+Maximus Audio - Technical Documentation V1.0
+====================================================
+Target platform: Windows x64. Product version: 1.0.0.0.
+To install the effect, see section 7; to choose Maximus processing
+or a Windows spatial format, see section 8.
+
+Windows file versions (Explorer > Properties > Details):
+  MaximusAPO.dll   1.0.0.0   COM system effect loaded by Windows Audio.
+  MaximusAudio.exe 1.0.0.0   Maximus icon: spatial sound and settings.
+Each file also states its original name, its description and a comment
+on its use. The FileVersion of the APO is the version of its COM interface;
+it only follows the product version when that interface changes.
+
+1. Purpose and limits
+---------------------
+The engine processes a stereo signal for headphones or speakers. It widens
+the image and moves it out of the head (headphones) or out of the space
+between the speakers, without changing the loudness or the timbre of the
+center, where the voices are.
+The other layouts (mono, 5.1, 7.1, 7.1.4... up to 32 channels) receive
+preamp, tube, pitch, creative effects, EQ and limiter, with no spatial
+rendering and no invented channel (4.7).
+Each output mode and each profile matches a fixed preset (4.2): the
+processing is deterministic and depends only on the signal and the commands.
+
+The presets are calibrated against objective measurements of the engine (4.6):
+impulse responses, pink noise and sine waves. These are not listening tests,
+and Headphones mode uses a generic head model, not personalized HRTFs. Two
+mechanisms are distinct: P0-A monitors anomalies in the current block (4.5);
+P0-B estimates a digital level indicator over time. This indicator is not a
+measure of sound pressure at the ear.
+
+2. Where to find what
+---------------------
+Each folder matches a CMake target (maximus_*); see also CONTRIBUTING.md.
+  include\MaximusAudio.h           C interface: configuration and telemetry.
+  include\EqualizerSettings.h      Shared EQ bands, validation and migration.
+  src\engine\                      DSP engine (static library maximus_engine).
+  src\engine\MaximusAudio.cpp      C++20 DSP engine: rendering, room, limiter.
+  src\engine\UserEqualizer.h       Engine graphic EQ bank (gain resolution).
+  src\engine\EffectRack.h          Creative effects (distortion to echo), output and mic.
+  src\engine\ToneStage.h           Preamp: gain, tube (13 models + clean), delay, pitch.
+  src\apo\MaximusAPO.h/.cpp        COM class of the Windows audio effect (maximus_apo target, MaximusAPO.dll).
+  src\apo\MaximusAPO.def           List of the four COM entry points.
+  src\shared\MaximusSettings.h     Settings shared between the studio and the effect.
+  src\shared\MaximusRoom.h         "My room" model: limits, presets, materials, reverberation time, speaker geometry.
+  src\shared\EffectPack.h          Identifiers of the packs and APOs of the Windows effect pack.
+  src\studio\                      Studio and notification icon: maximus_studio_core library
+                                   (tested) and maximus_studio executable (MaximusAudio.exe).
+  src\studio\Main.cpp              wWinMain: command line, or icon and studio.
+  src\studio\TrayIcon.cpp          Notification icon, hover, double-click and full menu.
+  src\studio\TrayPromotion.cpp     Icon shown in the taskbar on first run (not in the packaged Store app).
+  src\studio\CommandLine.cpp       Command line (--status, --spatial...).
+  src\studio\StudioWindow.cpp      Main window: navigation of the eight pages, transparency,
+                                   automatic saving, application of compositions.
+  src\studio\StudioPages.h         Internal interface of the pages: shared state and common helpers.
+  src\studio\EqualizerPage.cpp     Equalizer page: 8/16/24/32-band EQ, presets, custom profiles.
+  src\studio\AutoEqPage.cpp        Auto EQ pane of Equalizer: measured-response fitting, plotting and import/export.
+  src\studio\AutoEqWorkflow.h/.cpp Shared Auto EQ file decoding/writing, settings, status and row formatting,
+                                   preset search and device-name handling.
+  src\shared\AutoEq.h              Deterministic optimizer, target curves and Equalizer APO text import/export.
+  src\studio\UnicodeText.h/.cpp    Unicode normalization, grapheme-aware query handling, matching and comparison.
+  include\ParametricEqSettings.h  Parametric EQ filter model, validation and response calculation.
+  src\engine\ParametricEqualizer.h Engine parametric EQ bank with smoothed updates.
+  include\OutputOptionsSettings.h  Output options (balance, loudness, mono, swap, limiter ceiling): limits, validation,
+                                   sanitizing and the shared gain formulas.
+  src\engine\OutputStage.h         Engine output stage of one channel pair: loudness shelves, swap, mono and balance
+                                   with 20 ms glides and an exact bypass.
+  src\studio\OutputOptionsDialog.h/.cpp  "Output options" dialog of the Effects page (live preview, Cancel restores).
+  src\studio\SpatialPage.cpp       Spatial sound page: Maximus 3D, output modes, ambience, My room, Windows formats.
+  src\studio\RoomEditor.h/.cpp     Room editor of the Spatial sound page: plan view with a draggable listener and
+                                   speakers, size, walls, materials, presets (Direct2D; logic testable offline).
+  src\studio\EffectsPage.cpp       Effects page: creative effects for the output and the mic.
+  src\studio\PreampControls.cpp    "Preamp and pitch" group of the Mixer: tube preamps, delay, pitch.
+  src\studio\VisualizerPage.cpp    Visualizer page: style, position, palette, live preview.
+  src\studio\StudioCore.h          Common declarations of the studio.
+  src\studio\StudioLook.h          Visual resources of the dialog (gradient background, pictogram font).
+  src\studio\StudioLayout.h        Page layouts: anchored controls, one minimum size per page, resizable windows
+                                   (LAYOUT resources of MaximusAudio.rc).
+  src\studio\AudioDevices.h/.cpp   Outputs and mics: MMDevice enumeration, effects, notifications.
+  src\studio\DevicesPage.cpp       Devices page: Output and Mic panes side by side.
+  src\studio\Mixer.h/.cpp          Mixer: playback sessions per application.
+  src\studio\PlayerPage.cpp        Player page: radio, TV/IPTV, YouTube, SoundCloud, Twitch, external
+                                   media, network, queue; Media Engine and embedded official players.
+  src\studio\VideoPanel.h/.cpp     Video panel: detachable surface, full screen, overlay, subtitles.
+  src\studio\FullScreenCursor.h    Pointer visibility shared by the full-screen video and visualizer windows.
+  src\studio\WebPlayer.h/.cpp      WebView2: official players page served from memory.
+  src\studio\OnlineServices.h/.cpp Links, embedded pages, minimum sizes, search (DPAPI keys).
+  src\studio\OpenCatalogs.h/.cpp   Apple Podcasts directory, Audius and Internet Archive search/parsing/playback
+                                   resolution; Archive media are ranked and duplicate encodings are omitted.
+  src\studio\MediaLinks.h/.cpp     Link classification, M3U/PLS/ASX/XSPF playlists, Radio Browser directory.
+  src\studio\IptvLists.h/.cpp      Free-TV lists: 87 countries, seven topics, addresses, channel marks, offline copies.
+  src\studio\IptvUpdate.h/.cpp     Update list: Free-TV and iptv-org merged, every stream probed, duplicates removed.
+  src\studio\MediaFormats.h/.cpp   Formats readable by Media Foundation, decoder and display report.
+  src\studio\ExternalMedia.h/.cpp  Removable and optical media: search for media files.
+  src\studio\LocalMedia.h/.cpp     This computer source: places (folders of the user, fixed drives), classification of the
+                                   files, progressive scan of the local disks. No window, nothing kept on disk.
+  src\studio\Subtitles.h/.cpp      SubRip and WebVTT subtitles.
+  src\studio\Casting.h/.cpp        DLNA/UPnP AV casting (SSDP, SOAP, single-file HTTP server).
+  src\studio\NetworkMedia.h/.cpp   Network source: DLNA/UPnP media servers (SSDP, ContentDirectory Browse and
+                                   Search) and Windows shares (mapped drives, Network folder, added shares).
+  src\studio\MediaMetadata.h/.cpp  Artist and title extraction for the Player karaoke.
+  src\studio\Network.h/.cpp        WinHTTP HTTPS requests and minimal JSON reading.
+  src\studio\Lyrics.h/.cpp         Lyrics: LRC format, title cleanup, LRCLIB requests, ranking of the results.
+  src\studio\IcyMetadata.h/.cpp    Current title of a web radio (ICY metadata) for the karaoke.
+  src\studio\LyricsLook.h/.cpp     Karaoke looks: 12 themes (fonts, colors) and 11 line animations; pure data and math.
+  src\studio\LyricsPainter.h/.cpp  Draws the lyrics with a theme and an animation (Direct2D/DirectWrite).
+  src\studio\Karaoke.h/.cpp        Karaoke service: current track (Windows media controls or
+                                   Player), search, clock.
+  src\studio\KaraokePage.cpp       Karaoke page: lyrics, sync, foreground visualizer.
+  src\studio\SettingsDialog.cpp    Settings: opacity, service keys, codecs, notices.
+  src\studio\Settings.cpp          Settings shared with the effect and current choice.
+  src\studio\I18n.cpp              UI language and translation: catalogs loaded from locales\*.po (section 10).
+  src\studio\EqualizerControl.cpp  Graphic EQ graph (Direct2D): actual response, handles, spectrum.
+  src\studio\Visualizer.cpp        Visualizer: 26 styles, color themes, preview, full screen (Direct2D).
+  src\studio\FrameBudget.h         Visualizer cost control: quality levels and frame cadence (FrameGovernor).
+  src\studio\LoopbackCapture.h/.cpp
+                                   WASAPI loopback capture of the default output (dedicated thread),
+                                   Float32/Int16/Int24/Int32 decoding to mono.
+  src\studio\SpectrumAnalysis.h/.cpp
+                                   FFT, visualizer spectrum and levels per equalizer band,
+                                   tested on synthetic signals (maximus_studio_analysis).
+  src\studio\SpatialSound.cpp      Windows spatial sound (C++/WinRT) and MSIX launch detection.
+  resources\MaximusAudio.rc        Windows version, binaries' icon #101 and studio dialogs.
+  resources\MaximusVersion.h.in    Template of the version header generated by CMake (see below).
+  resources\resource.h             Resource identifiers.
+  resources\MaximusAudio.manifest  Studio application manifest (DPI, common controls v6).
+  resources\MaximusAudio.ico       Multi-resolution product icon.
+  resources\MaximusAudio.svg       Source drawing of the icon and the Store logos.
+  locales\*.po                     UI and installer translation catalogs, one per language (section 10).
+  driver\MaximusAudioEffects.inx   Single source of the "Maximus Audio Effects" effect pack (Win11 24H2+):
+                                   CMake derives MaximusAudioEffects.inf from it (AudioProcessingObject
+                                   class) and MaximusAudioEffectsExtension.inf (COMPUTER\Generic extension
+                                   that creates the SWC component; separate class, hence separate INF;
+                                   shared catalog).
+  driver\Kit.cmake                 WDK tools of the pack (InfVerif, Inf2Cat).
+  tests\EngineTest.cpp             Offline tests of the DSP and the watchdog (maximus_engine_dsp).
+  tests\StudioTest.cpp             Dialog, profiles, isolated playback sessions, language,
+                                   capture and spectrum analysis.
+  tests\StudioGallery.cpp/.h       Layout gallery (maximus_studio_gallery): opens the real studio and Settings, visits
+                                   every page (and every Player source) at its minimum size, larger and back,
+                                   checks the geometry and the text of each control, optionally saves PNGs.
+  tests\SearchTest.cpp             Online search: parsers, request builders, HTTP layer on a local server.
+  tests\RoomTest.cpp               "My room": model, editor logic, storage on private registry hives.
+  tests\VisualizerTest.cpp         Visualizer: frame governor, color themes, lyrics looks, cost of each style.
+  tests\PrivateRegistry.h          Private HKLM and HKCU for a test process: the real settings are never written.
+  tests\IsolatedRun.h              Runs a test body in an STA over private registry hives.
+  tests\MaximusAPOComTest.cpp      Test: aggregated creation like audiodg.exe.
+  tests\LifecycleTest.ps1          Simulated install and removal.
+  scripts\MaximusAudio.ps1         Central manager (section 7).
+  scripts\UiLanguage.ps1           Language selection and catalog reader shared by the PowerShell scripts.
+  scripts\WindowsAudio.ps1         Windows operations embedded in the distributed manager.
+  scripts\New-MaximusAudioIcon.ps1 Regenerates the icon from the SVG.
+  scripts\Test-IconResource.ps1    Checks the binaries' icon at build time.
+  scripts\Sign-MaximusAudio.ps1    Signs the DLL and the .exe files at build time.
+  packaging\store\                 MSIX manifest, Store.json, en-US/fr-CA texts (Strings), listing,
+                                   privacy policy, certification.
+  CMakeLists.txt, CMakePresets.json  Build; single product version.
+  README.md                        Practical installation and listening guide.
+  CONTRIBUTING.md, CHANGELOG.md    Organization and conventions; version history.
+
+Binary version: project(MaximusAudio VERSION ...) and MAXIMUS_RELEASE_DATE in
+CMakeLists.txt. CMake generates <cache>\generated\MaximusVersion.h from them
+(version of the studio and of MaximusAPO.dll in MaximusAudio.rc)
+and stamps the DriverVer line of the two INF files copied to
+<cache>\driver (like stampinf). The file version of the COM component stays
+1.0.0.0.
+
+The Installation package adds no audio device to Windows. The BuildEffectPack
+target separately produces dist\EffectPack (two INF files, a shared catalog
+MaximusAudioEffects.cat, DLL), installed by InstallEffectPack on the model of
+the Microsoft packs (Voice Clarity): the extension INF of the Computer node
+creates the component SWC\VEN_MAXIMUS&AUDIO_EFFECTPACK, linked to the
+AudioProcessingObject INF.
+The two packs (playback, capture) use the public EffectPack V2 schema
+{7ABF23D9-727E-4D0B-86A3-DD501D260101}. The V1 schema (...260001) restricts
+the pack to the declared Bluetooth/USB buses: AudioEndpointBuilder rejects it
+on onboard cards (ETW EffectPackApplicabilityCheck,
+effectPackMismatchReason 4; 2 = Bluetooth not covered, 3 = JackSubType
+absent from the association, 7 = direction not covered, 0 = offered). The pack
+then appears in Settings > Sound > device > Audio enhancements under the name
+"Maximus Audio". Two pack identifiers and two device-local COM classes:
+playback MFX and capture MFX (Default, Communications, Speech modes). The
+class chooses the appropriate DSP, even in discovery without an FxProperties
+store. No kernel service, no forced pack choice and no modification of the
+manufacturer's filters by this component.
+
+The core is a static library (MaximusAudio.lib under MSVC), linked into the
+test bench and the sAPO; the notification icon does not use it. This build
+produces no separate MaximusAudio.dll to copy or to load from another
+language.
+
+3. Public C API
+---------------
+A MaximusEngine processes blocks of num_frames interleaved Float32 frames. By
+default (channels = 0 or 2, channel_mask = 0 or 0x3), the frame is stereo
+(L, R, L, R...) and goes through the whole chain, spatial rendering included.
+Any other layout, from 1 to MAXIMUS_MAX_CHANNELS (32) channels arranged in the
+order of the bits of channel_mask (as in WAVEFORMATEXTENSIBLE), enables the
+multichannel engine (4.7). Processing may reuse the input buffer as output.
+
+MaximusOutputMode: 0 = BINAURAL (headphones), 1 = SPEAKERS (loudspeakers),
+2 = TRANSAURAL (close speakers, for example those of a laptop), 3 = CROSSFEED
+(headphones, natural blend without 3D), 4 = SOUNDBAR (TV or soundbar), 5 =
+LAPTOP (small speakers), 6 = CAR (image centered on the driver), 7 = MONO (one
+speaker). The identifiers are persisted: new modes are appended at the end.
+MaximusAmbience (MaximusSoundSettings.ambience, scaled by ambience_percent):
+0 follows the content profile, then Studio, Living room, Concert hall,
+Cathedral, Jazz club, Cinema, Open air, Bathroom, Car and Stadium; 11 =
+MY_ROOM, the room of the user set with maximus_set_room (4.8).
+MaximusContentProfile (detailed presets in 4.2):
+  0 FIDELITY      Discreet room, unchanged timbre.
+  1 IMMERSION     Widest image, most prominent room.
+  2 COMPETITIVE   No late reverb; presence +2.5 dB at 3.5 kHz.
+  3 DIALOGUE      Voice +4.5 dB at 2.5 kHz, tighter image, dry room.
+  4 NIGHT         Reduced dynamics (compressor), lighter bass.
+  5 MUSIC         Slightly raised bass, discreet room.
+  6 CINEMA        Wide scene, reinforced bass and dialogue.
+  7 GAME          Presence and localization, short reverb.
+  8 PODCAST       Centered voice, dry room, light compression.
+  9 CONCERT       Prominent reflections and longer decay.
+ 10 GOD           Center without profile EQ, moderate space, no virtual bass,
+                  no night compression and no imposed saturation.
+The prefixes of the C constants are MAXIMUS_OUTPUT_ and MAXIMUS_PROFILE_.
+
+MaximusConfig provides sample_rate, max_block_frames, output_mode, profile,
+true_peak_limit_db, head_yaw_rad, head_pitch_rad, real_room_rt60_s,
+sensor_uncertainty, channels and channel_mask (at the end of the structure: a
+zeroed configuration stays stereo; maximus_create refuses more than 32
+channels). Headphones mode uses yaw and pitch, in radians.
+real_room_rt60_s sets the duration of the virtual reverb (4.3).
+
+  maximus_create / maximus_destroy
+                                 Create and free the instance outside the
+                                 callback; the engine creates no thread.
+  maximus_set_head_pose          Pass the pose and its uncertainty.
+  maximus_set_mode               Choose the output mode and the profile.
+  maximus_set_preamp_model       Choose the output preamp color between two
+                                 blocks (0 clean, 1 ECC82, 2 ECC81, 3 ECC83).
+  maximus_set_sound_settings     Apply a validated MaximusSoundSettings
+                                 between two blocks (0 = success, -1 = refusal
+                                 with no change). The initial configuration is
+                                 maximus_eq::defaults in EqualizerSettings.h
+                                 (EQ and pitch inactive, gains 0 dB, nominal
+                                 ambience and width).
+  maximus_set_spatial            Enable (1) or bypass (0) the Maximus spatial
+                                 rendering with a 30 ms crossfade; preamp,
+                                 pitch, EQ and limiter stay active.
+  maximus_set_real_room_rt60     Update the estimated RT60 and its uncertainty.
+  maximus_set_room               Give the MaximusRoom (size, absorption of the
+                                 six surfaces, listener, two speakers) used by
+                                 the MY_ROOM ambience; 0 = success, -1 = invalid
+                                 room, nothing changed. Call it between blocks,
+                                 like the other setters: the engine publishes
+                                 the room with a sequence lock and reads it
+                                 once per block.
+  maximus_set_parametric_eq      Apply a validated MaximusParametricEq, or
+                                 disable it with maximus_peq::off; invalid
+                                 input returns -1 without changing the engine.
+  maximus_set_output_options     Apply a validated MaximusOutputOptions
+                                 (balance, loudness, mono, swap, limiter
+                                 ceiling); invalid input (out of range, flag
+                                 other than 0/1, non-zero reserved word)
+                                 returns -1 without changing the engine. The
+                                 channel options act on the left/right pairs
+                                 of the layout only (not center/LFE) and glide
+                                 over 20 ms; the neutral options are an exact
+                                 bypass. The ceiling applies once options have
+                                 been set; before that, the one of the
+                                 configuration stays.
+  maximus_process_stereo_f32     Process a stereo block; returns 0 if processed,
+                                 -1 for a null pointer, a zero frame count
+                                 or a multichannel engine.
+  maximus_process_f32            Process a block of any layout (channels
+                                 samples per frame); same return values.
+  maximus_get_latency_frames     Fixed latency in frames: limiter lookahead
+                                 and inter-sample detector (65 at 48 kHz).
+  maximus_get_telemetry          Read MaximusTelemetry without blocking the
+                                 processing.
+
+The host calls the processing from a single audio thread per instance and
+stops calling before destroying the engine. The telemetry fields are read
+separately: processed_blocks, current_width, current_externalization,
+current_dialogue_gain, current_f_lock_hz, safe_fallback_blend, dose_p0b_ratio,
+last_callback_us and watchdog_triggers. current_width includes the transaural
+boost of the side signal (4.4), current_externalization is the relative level
+of the reflections (0 to 1) and dose_p0b_ratio is the P0-B indicator (0 to 2).
+
+4. Engine architecture
+----------------------
+4.1 Organization
+The engine creates no thread and allocates nothing during processing: the
+delay lines are allocated by maximus_create. Each call to
+maximus_process_stereo_f32 or maximus_process_f32 processes one block in the
+host's thread, without locks. The commands (mode, profile, yaw, RT60) are
+atomics read at the start of the block.
+
+At the start of each block, the [mode][profile] preset (4.2) becomes the
+target. The current parameters approach it with an 80 ms time constant; the
+width, the room levels, the virtual bass, the compression and the loudness gain
+also follow a linear per-sample ramp. A mode change makes a 30 ms crossfade
+between the two renderings; each rendering restarts from an empty state when it
+becomes active. The first block applies the settings directly, without a fade.
+
+4.2 Presets
+By profile (identical in the three modes):
+  Profile      Center bass      Voice     Presence   Room       Night
+               shelf            2.5 kHz   3.5 kHz    duration
+  Fidelity     -                -         -          x 1.0      -
+  Immersion    -                -         -          x 1.2      -
+  Competitive  -2 dB / 120 Hz   -         +2.5 dB    x 1.0      -
+  Dialogue     -2 dB / 200 Hz   +4.5 dB   -          x 0.8      -
+  Night        -4 dB / 150 Hz   +2 dB     -          x 1.0      compressor
+  Music        +1 dB / 130 Hz   -         +0.5 dB    x 0.9      -
+  Cinema       +2.5 dB / 110 Hz +1.5 dB   -          x 1.3      -
+  Gaming       -0.5 dB / 120 Hz +0.5 dB   +1.5 dB    x 0.7      -
+  Podcast      -2.5 dB / 170 Hz +3 dB     -          x 0.7      30%
+  Concert      +1 dB / 150 Hz   -         +1 dB      x 1.5      -
+  GOD          -                -         -          x 0.9 on headphones, x 0.8 otherwise; no compressor
+
+By mode and profile (levels of the room buses before adaptation to the
+content; the measured ratios are in 4.6):
+  Mode        Profile      Width   Reflections  Reverb   Virt.    Virtual
+                           of S                          bass     angle
+  Headphones  Fidelity     1.00      -7 dB       -7 dB   -        ±30°
+  f_lock      Immersion    1.15      -3 dB       -2 dB   -        ±30°
+  80 Hz       Competitive  1.10    -9.5 dB         off   -        ±30°
+              Dialogue     0.85     -11 dB      -12 dB   -        ±30°
+              Night        1.00      -8 dB       -8 dB   -        ±30°
+  Speakers    Fidelity     1.15     -16 dB      -19 dB   -        -
+  f_lock      Immersion    1.60     -11 dB      -14 dB   0.8      -
+  110 Hz      Competitive  1.30     -15 dB         off   0.4      -
+              Dialogue     0.85     -21 dB      -24 dB   0.3      -
+              Night        1.10     -17 dB      -21 dB   0.6      -
+  Transaural  Fidelity     1.00     -16 dB      -20 dB   -        ±20°
+  f_lock      Immersion    1.00     -11 dB      -17 dB   0.8      ±28°
+  150 Hz      Competitive  1.00     -15 dB         off   0.4      ±25°
+              Dialogue     0.85     -21 dB      -24 dB   0.3      ±18°
+              Night        1.00     -17 dB      -22 dB   0.6      ±22°
+  For GOD, width / bass lock / reflections / reverb:
+  headphones 1.07 / 70 Hz / -11 / -15 dB; speakers 1.12 / 75 Hz / -25 / -31 dB;
+  transaural 1.00 / 115 Hz / -25 / -31 dB (virtual angle ±18°).
+The applied width does not exceed the square root of the center / side energy
+ratio of the input (limited to 0.5 to 4): content that is already very wide
+is not exaggerated.
+
+4.3 Processing chain
+  1. An input frame that is NaN or infinite is replaced by silence (4.5).
+     Center M = (L + R) / 2, side S = (L - R) / 2.
+  2. Center equalization: bass shelf, voice bell (2.5 kHz, Q 0.8),
+     presence bell (3.5 kHz, Q 1), then an order-2 all-pass at f_lock.
+     Side: same presence bell, then two order-2 high-pass filters at
+     f_lock (order-4 Linkwitz-Riley, -6 dB at f_lock).
+     This lock makes the bass mono below f_lock. The center all-pass has the
+     same phase as the side high-pass: the S/M ratio is
+     r^4 / (1 + r^4), with r = f / f_lock, real and positive. A source on
+     the left therefore loses its width in the bass without ever moving to
+     the right.
+  3. Virtual room, common to the three modes. The left and right channels,
+     filtered between 200 Hz and 6.5 kHz, produce 8 early reflections per
+     ear between 3.1 and 25.7 ms (-2 to -10 dB). On headphones, each one
+     also reaches the opposite ear with the Woodworth interaural delay and
+     the head shadow. The late reverb follows a 10 ms pre-delay:
+     4 all-pass diffusers then a network of 8 feedback delay lines
+     (Householder matrix) damped above 7 kHz. Its duration is the RT60 of
+     the real room (real_room_rt60_s, limited to 0.2 to 0.8 s; 0.35 s in the
+     sAPO) multiplied by the profile factor. The room level follows the
+     content (1 s time constant): factor 0.6 + 0.4 x left/right coherence
+     of the input, reduced down to 25% during attacks, so as not to
+     drown a sound that is already diffuse or percussive.
+  4. Mode rendering (4.4), loudness equalization, Night compression, output
+     preamp and pitch, creative effects, user EQ, safety fallback
+     and limiter (4.5).
+     The pitch stage changes the pitch at constant duration with two
+     variable-delay reads of a stereo buffer (40 ms grain). The neutral setting
+     bypasses this stage. The graphic EQ (UserEqualizer.h) has 8 (default), 16,
+     24 or 32 logarithmic bands from 20 Hz to 20 kHz (MaximusEqualizer, ±12 dB to
+     the nearest 0.1 dB). Each band below 0.45 x fs is an RBJ bell with
+     Q = 0.56 x band_q(n), wide enough that the ripple between two
+     centers stays around 5% of the gain with 8 bands and 8% with 16 (0.3 and
+     0.5 dB with all bands at +6 dB). The bells overlap: configure() builds
+     the matrix B (response in dB of each bell at 1 dB, measured at each
+     center), factors it (LU with partial pivoting, on the stack), solves
+     B g = target then applies 3 Newton steps, gains limited to ±18 dB.
+     The response at the centers then follows the sliders (deviation < 0.3 dB,
+     verified by EngineTest). The computation only runs when a setting
+     changes (10 ms fade). The separate parametric EQ (4.9) follows the
+     graphic EQ; the output options (loudness shelves at 110 Hz and 9 kHz,
+     swap, mono, balance) follow it and precede the safety fallback and
+     limiter.
+
+     The creative effects (EffectRack.h, MaximusEffectRack in
+     MaximusSoundSettings.fx) follow the pitch and precede the EQ, in playback
+     as in capture: distortion, lo-fi, phaser, flanger, chorus, tremolo
+     and echo, in this order. output_mask and input_mask choose the
+     paths; amount (0..100) sets the effect dose and color (0..100) sets its
+     tone, speed or delay, with c = color / 100: low-pass
+     1500 x 8^c Hz, sample rate 2000 x 12^c Hz, speeds 0.05 x 100^c,
+     0.05 x 40^c, 0.1 x 30^c and 1.5 x 8^c Hz, delay 60 x 20^c ms. An effect
+     only runs if its bit is set and amount > 0; it fades in and out over
+     20 ms and its parameters glide in about 30 ms. init()
+     allocates the delay lines (flanger 8 ms, chorus 35 ms, echo 1.25 s)
+     outside processing; configure() and process() do not allocate.
+
+     The optional color follows the gain and precedes the pitch, in playback
+     as in capture (ToneStage.h). 14 models (MaximusPreampModel: the clean
+     MAXIMUS_PREAMP_CLEAN then 13 tubes up to MAXIMUS_PREAMP_300B) each have a
+     fixed slope d and asymmetry a (the drives and biases arrays in
+     retarget). The fine tuning MaximusPreampTuning, stored in
+     MaximusEffectRack (output_preamp, input_preamp), multiplies them:
+     d x 4^(drive/100), a x (1 + bias/100), drive and bias from -100 to +100.
+     delay_ms (0 to MAXIMUS_PREAMP_MAX_DELAY_MS = 250) delays the pair after
+     the tube in a stereo line allocated by init(); a change goes through a
+     10 ms crossfade between the old and the new tap, and a change starting
+     from 0 empties the line. This delay is not added to the latency reported
+     to Windows (only the limiter lookahead is): a video player would
+     compensate for it, which would cancel the intended realignment. The 2x
+     distortion branch (linear interpolation, 1:2:1 weighted decimation) uses
+     y = x / sqrt(1 + d*x²). The odd residual y-x and a proportion of y²,
+     whose DC component is removed at 10 Hz, are added to the direct path.
+     The state is per channel; the parameters change over 10 ms. In clean
+     mode this branch is not computed. The models differ by their curvature
+     and asymmetry; they do not model a specific electronic circuit.
+
+4.4 Rendering by mode
+Headphones (binaural): the stereo signal is played by two virtual speakers at
+±30°. Each one reaches both ears through the head-shadow model of Brown and
+Duda (1998), with the Woodworth interaural delay: 0.26 ms, that is 12.5
+samples at 48 kHz. A head equalization (inverse of the near-ear shadow and
+compensation regularized at 0.6 of the crossed path) preserves the timbre of
+the center. The yaw (maximus_set_head_pose, limited to ±90°, smoothed over
+50 ms) rotates the scene. The late reverb is decorrelated between the ears
+only above 400 Hz, as in a real room.
+
+Speakers: the side signal is widened only above 500 Hz
+(S' = B + width x (S - B), B = S low-pass filtered at 500 Hz), which avoids a
+diffuse bass and cancellations. Reflections and reverb are added in stereo,
+lower than on headphones: the real room already adds its own.
+
+Transaural: for close speakers (about ±13° for a laptop), a spatial equalizer
+boosts the side signal as a pair of virtual speakers at ±angle would (4.2):
+bell with Q 0.3 and gain 5 + 0.5 x (angle - 18) dB limited to 2 to 11 dB,
+centered on 1,500 - 60 x (angle - 18) Hz limited to 800 Hz to 2 kHz. This
+minimum-phase filter tracks, within 0.7-1.7 dB between 150 Hz and 2.2 kHz,
+the crosstalk ratio between the two pairs in the Brown and Duda model. The
+center is not modified: voice and timbre remain stable, without the
+colorations or the narrow sweet spot of a full crosstalk cancellation.
+
+Virtual bass (Speakers and Transaural): the center's bass, isolated between
+30 and 150 Hz (order-4 Butterworth low-pass), is normalized by its envelope
+(30 ms). The Chebyshev polynomials T2 to T5 derive harmonics 2 to 5 from it
+(weights 0.50, 0.45, 0.35 and 0.25), restored to the level of the envelope
+and filtered between 120 and 800 Hz. Added to the center according to the
+profile (0 to 0.8), they make small speakers give the impression of a
+fundamental they do not reproduce.
+
+Output modes 3 to 7 reuse these renderers (kTopology and kBaseMode in
+MaximusAudio.cpp) with their own shaping (shape_for_mode); the extra stages
+(anchor, small-speaker, cabin, mono, alignment) are skipped, and restart from
+a clean state, while their amount is zero:
+  Crossfeed   Headphones without HRTF: each channel reaches the other ear
+              through a 700 Hz low-pass, the interaural delay of ±30° and a
+              head shadow, at 0.373 (-4.5 dB) of the direct level. Reflections
+              3 dB and reverb 4 dB lower: long listening.
+  Soundbar    Transaural renderer, width x 1.25, virtual angle held between
+              ±16° and ±20°, dialogue +3 dB, and a -2.5 dB bell at 2.2 kHz on
+              the side signal that keeps speech anchored in the center.
+  Laptop      Transaural renderer with limited widening (width at most 1,
+              angle at most ±20°), bass shelf +3 dB at 200 Hz, presence
+              +1.5 dB, virtual bass at full level, and a 100 Hz high-pass of
+              the center so that the drivers are not fed what they cannot play.
+  Car         Speaker renderer, width x 0.85, room 4 dB (reflections) and 6 dB
+              (reverb) lower, left (near) speaker delayed by 2.2 ms and
+              lowered by 2.5 dB, cabin equalization (-3 dB at 80 Hz, -1.5 dB
+              at 220 Hz, +1.5 dB at 3.2 kHz).
+  Mono        Speaker renderer, the side signal is faded to zero (mono mix),
+              room 6 dB lower, presence +2 dB, dialogue +1.5 dB.
+The transaural equalizer is fitted for speakers at ±13°. When My room
+gives other speaker positions (4.8), xtc_span_gain_db rescales the bell gain
+by the ratio of the Brown and Duda crossed-path levels at 1.5 kHz between the
+real half-span and the 13° reference, so that wider speakers get less
+widening (0 dB when they already are wide). The model rises again for very
+wide speakers because the interaural delay wraps its 1.5 kHz phase: the gain
+is held at the lowest value reached on the way (monotonic plateau), and kept
+within 0 to 12 dB.
+
+4.5 Loudness, dynamics and safety
+Loudness equalization: the K-weighted energy (ITU-R BS.1770) of the input and
+of the output is averaged over 2.5 s; a gain of -6 to +3 dB equalizes them.
+Each mode and profile is thus heard at equal loudness: a setting does not seem
+better simply because it is louder.
+
+Night: RMS compressor (10 ms), threshold -30 dBFS, ratio 3:1, 6 dB knee,
+attack 5 ms, release 150 ms, gain updated every 8 samples.
+The make-up gain rises from 0 to +6 dB between -65 and -50 dBFS: quiet
+passages are raised, not the background noise. A passage at -12 dBFS
+is lowered by about 6 dB.
+
+Limiter: 1 ms lookahead window and inter-sample detection by 4x polyphase FIR
+oversampling (65 frames of latency at 48 kHz), ceiling
+true_peak_limit_db (-1 dBFS in the sAPO, that is 0.891). It releases in 80 ms
+and smooths its gain with a moving average. The oversampling is a practical
+estimate, not a certified True Peak measurement.
+
+Safety (P0-A): a NaN or infinite input sets the output frame to zero.
+An output that is non-finite or has an absolute value greater than 8 is
+replaced by the input, and the filter state is reset at the end of the block
+(the limiter keeps its own). On Windows, QueryPerformanceCounter measures the
+block duration: exceeding 85% of its real-time duration also counts as an
+anomaly. A block with an anomaly increments the watchdog once and arms the
+fallback for 120 blocks: the output slides toward the input (coefficient
+0.002 per frame), then returns to processing. FTZ and DAZ are enabled during
+the block and the MXCSR register is restored afterwards.
+
+P0-B indicator (dose_p0b_ratio): above -18 dBFS RMS input, it grows by 0.0001
+per 10 ms, the value doubling per 3 dB band; below, it decays by 0.00002 per
+10 ms. It stays between 0 and 2.
+
+4.6 Validation
+The engines of prototype 3.2 and of version 1.0 were measured offline at 48 kHz with the same
+signals: impulses, pink noise (0.6 correlation), sine waves and loud white
+noise. Main results, prototype 3.2 -> 1.0:
+  Headphones, interaural delay       0 -> 13 samples
+  Headphones, treble level gap       20 to 44 dB (separate channels)
+                                     -> 11 to 19 dB, like a source at 30°
+  Room, reflections / direct         absent (D/R 56 to 60 dB) -> -8 to
+                                     -16 dB on headphones, -17 to -22 dB on
+                                     speakers (Fidelity, Immersion)
+  Room, late decay                   absent -> 0.25 to 0.35 s on headphones
+  Transaural, side 0.6-1.5 kHz       -0.2 -> +10.3 dB
+  Voice/bass, Dialogue - Fidelity    0.0 -> +6.2 dB (in prototype 3.2, Dialogue
+                                     was identical to Night)
+  Virtual bass (50 Hz)               absent -> harmonics 2 to 5 between
+                                     -12.6 and -16.5 dB (Immersion)
+  Night, dynamic range               30 dB unchanged -> 20 dB
+  Limiter, loud white noise          peaks 0.94 to 0.97, 1 to 2.5% of the
+                                     samples above -1 dBFS
+                                     -> peak 0.891, no overshoot
+  THD+N distortion                   -64.8 dB in Dialogue -> -86.5 to
+                                     -88.5 dB (Night -78.5 dB)
+  Loudness, pink noise (1.0)         -1.5 to +0.6 dB relative to the input
+  Computation, 10 ms block           0.10 to 0.13 ms -> 0.32 to 0.48 ms,
+                                     that is 3 to 5% of one core
+The maximus_engine_watchdog test verifies some of these properties at each
+build (section 7).
+
+4.7 Multichannel engine
+Outside left/right stereo, pair_channels (EffectRack.h) groups the channels
+into symmetric pairs according to the mask: front L/R, rear L/R, front
+center-left/center-right, side L/R, front height L/R, rear height L/R; the
+remaining channels (center, LFE, rear center, no mask...) are paired two by
+two in order, a last lone channel forming a pair with itself. Examples:
+5.1 -> (L, R), (rear L, rear R), (C, LFE); mono -> (C, C). The first pair
+uses the engine stages, each other pair a ChannelStrip (ToneStage,
+EffectRack, UserEq, ParametricEq) allocated by maximus_create. All receive
+the same settings in the same block: UserEq::follow and ParametricEq::follow
+copy the target and fade state of the first pair, without recalculation.
+process_multi reads the whole
+frame before writing (safe in-place processing): preamp, tube, pitch,
+creative effects and EQ per pair, then the common limiter (gain linked across
+all channels, same lookahead). No spatial rendering, room, profile loudness
+or Night compression: no channel feeds another. Same protections as stereo
+(4.5): non-finite input set to zero, non-finite or > 8 output replaced by the
+input. With no active setting, the output is the exact input delayed by 65
+frames at 48 kHz (limiter gain exactly 1). EngineTest verifies this in mono,
+FC + LFE, 5.1 and 7.1, as well as channel isolation, the EQ (+12 dB at
+2 kHz) and the limiter ceiling on saturated noise.
+
+4.8 Ambiences and My room
+MaximusSoundSettings.ambience adds a venue on top of the profile; 0 follows
+the profile. Studio, Living room and Concert hall only change the levels of
+the reflections (-15, -8, -4 dB), of the late reverb (-27, -13, -3 dB) and the
+decay (x 0.55, 1.0, 1.65). Cathedral, Jazz club, Cinema, Open air, Bathroom,
+Car and Stadium (kVenues) also have their own reflection pattern (4 to 8
+taps), reverberation time (0.09 s to 5.5 s), damping and pre-delay, in a
+dedicated reflection bank selected with a crossfade. With loudspeakers the
+real room already adds its own reflections: the levels are lowered by 8 dB
+(reflections) and 10 dB (reverb) relative to headphones.
+My room (MAXIMUS_AMBIENCE_MY_ROOM) uses the MaximusRoom given by
+maximus_set_room instead of a preset (src\shared\MaximusRoom.h holds the model
+shared with the studio: limits 1.5 to 30 m by 1.5 to 30 m by 1.8 to 12 m,
+absorption 0.02 to 0.99 for each of the six surfaces, the Eyring reverberation
+time limited to 0.05 to 12 s, the angle between the speakers). From it,
+plan_room derives, when the room changes:
+  - the reverberation time (Eyring), the level and the pre-delay of the late
+    reverb (Sabine, reverberant over direct energy at the listener; onset at
+    1.4 mean free paths, 4 to 60 ms) and the damping, calibrated so that the
+    default room keeps the levels of the former living room;
+  - twelve image sources (two speakers by six surfaces; a reflection never
+    precedes its direct sound), stored in a dedicated reflection bank;
+  - on headphones, the azimuth and elevation of the two virtual speakers as
+    seen by the listener (yaw included), the arrival delay of the farther
+    speaker (up to 10 ms) and the gain of each one by its distance;
+  - on loudspeakers (all modes but Car), the alignment of the output
+    channels: the nearer speaker waits for the farther one (up to 10 ms) and
+    plays quieter (not below -12 dB); equal distances leave the channels
+    untouched;
+  - in the transaural modes, the real half-span of the speakers, which sets
+    the gain of the spatial equalizer (4.4).
+The geometry glides to the plan (150 ms time constant, delays slewed slowly
+so that the pitch does not bend) and, once another ambience is chosen,
+returns exactly to the original values: every other ambience renders as if no
+room had ever been set. The studio stores the room as the REG_BINARY value Room
+(Settings.cpp: WriteRoom sanitizes it, then writes the machine copy in
+HKLM\SOFTWARE\MaximusAudio when that key exists and the user copy in
+HKCU\Software\MaximusAudio\Studio; ReadRoom prefers the machine copy, and
+RestoreDefaultComposition copies the user's room back after a reinstall).
+RoomLayout stores the editor's selected layout and speaker positions in a
+separate REG_BINARY value, with corresponding machine and user copies; its
+first two mask-order positions supply the existing stereo room geometry.
+Neither RoomLayout nor My room adds spatial rendering to multichannel streams.
+The sAPO reads both values and publishes them to each engine (section 6).
+EngineTest checks the contract (rejection of invalid rooms, unchanged output
+for other ambiences), the reverberation time against the model, the geometry,
+the alignment, the span, the isolation of the channels and the smoothness of
+the transitions; RoomTest checks the model and the editor logic.
+
+4.9 Auto EQ and parametric equalization
+Auto EQ (src\shared\AutoEq.h) is an independent implementation, using the
+documented approach and defaults of the AutoEQ project without copying its
+source code. It fits a bounded set of parametric filters to a
+measured frequency-response curve. It accepts frequency/level rows from TXT or
+CSV, a flat, house-curve or custom target, and four filter models; its
+deterministic global search evaluates the same filter response as the engine.
+The Auto EQ pane inside Equalizer (AutoEqPage.cpp) runs optimization on a worker thread with
+cancellation and progress reporting, plots the measurement, target and fitted
+response, and imports or exports Equalizer APO filter text. It stores the
+result as the global REG_BINARY value ParametricEq, not in a named profile.
+My devices (AutoEqDevices.cpp) stores named measurements separately in HKCU,
+AutoEqDevicesV1. AutoEqMeasurement.cpp opens shared WASAPI streams on the
+explicitly selected endpoints, detects a pilot and estimates relative band
+levels using Hann-windowed quadrature over the stable part of each tone.
+Only the frequency/level pairs and the output mix rate survive the take.
+No raw microphone audio is written. Device format discovery uses InspectQuality;
+exclusive-mode capability is neither a measured response nor the design rate.
+Headphones opens a local, searchable catalog. The studio embeds the model name,
+measurement source, and Equalizer APO parametric preset in a UTF-8 TSV resource.
+Only the selected preset is decoded through the existing APO-text importer.
+No lookup changes the active output or calls a network service.
+To regenerate resources\HeadphonePresets.tsv and resources\AutoEqTargets.tsv,
+run scripts\New-AutoEqCatalogs.ps1 with -AutoEqRoot and -LegacyRoot pointing to
+the two checkouts pinned in THIRD-PARTY-NOTICES.txt. The full index contributes
+all 8,850 current presets; AutoEq 2.0 adds 333 missing model/variant labels,
+excluding the retired Reference Audio Analyzer source and an unidentified model.
+The Target menu reads all 58 standalone reference curves; the duplicate Harman
+comparison table and two rig-conversion deltas are not listening targets. Normal
+builds use the checked-in catalogs and do not fetch anything.
+maximus_settings::ReadParametricEq validates the stored record; the APO
+publishes changes to each engine, which applies the parametric filters after
+the graphic EQ and before the safety fallback and limiter. The filter bank is
+also applied to each multichannel pair without mixing channels. The optimizer
+is not run in the audio callback.
+
+5. Headphone scene and session mixer
+------------------------------------
+The azimuth and elevation of the scene position two virtual sources. For each
+source, the interaural latitude is asin(sin(azimuth) × cos(elevation)). It
+drives the delay and the head shadow. A generic spectral notch, centered on
+7.6 kHz + 2.4 kHz × sin(elevation), distinguishes up from down. It is
+bypassed at zero elevation. The angles are smoothed over 50 ms; the
+coefficients are prepared per block, without allocation in the callback. This
+is not an object-based decoder, hardware head tracking or a personalized HRTF.
+
+The mixer drives ISimpleAudioVolume and, for two channels, IChannelAudioVolume
+on the session chosen by its instance identifier. It captures and reroutes no
+sample. IAudioMeterInformation is polled every 125 ms in the visible page; the
+timer is stopped when leaving the page. The quality check reads
+PKEY_AudioEngine_DeviceFormat then calls IAudioClient::IsFormatSupported in
+exclusive mode. This probe is distinct from the Float32 mixing engine format
+and causes no change of volume or format.
+
+6. COM system effect (sAPO)
+---------------------------
+CMaximusAPO is built on CBaseAudioProcessingObject and notably exposes
+IAudioProcessingObjectRT, IAudioProcessingObjectConfiguration and
+IAudioSystemEffects2. LockForProcess creates the engine with the channel count
+and the mask of the connection; UnlockForProcess frees it, outside the
+callback. The sAPO accepts any Float32 format offered by Windows, which keeps
+the "Spatial sound" menu usable. In playback, 1 to 32 channels are processed:
+left/right stereo (or two channels without a mask) goes through the whole
+chain, spatial rendering included; mono, 5.1, 7.1, 7.1.4 and the other
+layouts go through the multichannel engine (4.7). Beyond 32 channels, outside
+32-bit Float32 or outside 8 to 768 kHz, the stream is passed through
+unmodified. The mode, profile, room and parametric EQ of the sAPO come from the shared
+settings (section 8): the mode accepts the eight output modes (0 to 7; a stored
+value above 7 is ignored), the room is read like the other values and published
+to every instance with a sequence lock (Published<MaximusRoom>), then given to
+the engine with maximus_set_room when its revision changes. ParametricEq is
+validated on read and published separately; a bad value disables Auto EQ
+instead of preventing the other settings from loading.
+
+GetLatency returns the engine latency in units of 100 ns
+(maximus_get_latency_frames x 10^7 / sample rate: 13,541 at 48 kHz); 0 in
+capture or without an engine. Windows takes it into account to synchronize
+picture and sound.
+
+Silent input (BUFFER_SILENT): the engine keeps being fed silence as long as
+its output exceeds 1e-6 (echo, room, pitch) and the buffer is flagged
+BUFFER_VALID; the effect tails are no longer cut off. After 1.5 s of
+inaudible output (longer than the longest echo, 1.2 s), the instance goes to
+sleep: a null buffer flagged BUFFER_SILENT, without computation, until the
+next non-silent block. On a disabled output, the silence is immediate.
+
+GetEffectsList describes the processing that is actually active, recomputed at
+each call (EffectBitsLocked): AUDIO_EFFECT_TYPE_EQUALIZER if the EQ is
+enabled and not flat; in stereo playback with Maximus 3D, VIRTUAL_HEADPHONES
+(Headphones and Crossfeed modes) or VIRTUAL_SURROUND (the other modes),
+ENVIRONMENTAL_EFFECTS if the ambience is non-zero and
+DYNAMIC_RANGE_COMPRESSION with the Night profile. Empty list on a
+disabled output. Never echo cancellation, noise suppression or AGC:
+communication applications keep their own processing.
+The received event is duplicated (DuplicateHandle, EVENT_MODIFY_STATE) and
+replaces the previous one; RefreshControlLocked signals it when a
+settings publication changes the list.
+
+IAudioSystemEffects3 (effects adjustable from Windows 11 Settings) is
+deliberately not implemented: it puts the APO under the Windows APO settings
+framework, which replaces reading the settings from the registry, whereas
+Maximus centralizes its own in HKLM\SOFTWARE\MaximusAudio for the studio, the
+icon and all instances.
+
+On a capture endpoint (IMMEndpoint direction or FxProperties marker
+{7d4a3f21-9b8e-4e2a-b41c-6e9f01a2c301},2), the sAPO uses a separate path
+in Float32 with 1 to 32 channels: mic preamp, mic pitch, mic creative
+effects (input_mask), EQ. The channels are paired as in playback
+(pair_channels); each pair has its own ChannelStrip, allocated by
+LockForProcess, and all follow the same settings (UserEq::follow), with no
+latency or crosstalk. A microphone array with no declared geometry is
+processed in pairs in channel order, with no invented placement. No spatial
+rendering or output compressor; with no active processing the signal is
+passed through intact, bit for bit.
+
+Spatial sound and effects are separate. DisabledEndpoints turns off all the
+Maximus DSP of an output (kEnabled). SpatialOffEndpoints (kSpatial, bit 29 of
+the published word) calls maximus_set_spatial(0): the output keeps preamp,
+tube, pitch, creative effects, EQ and limiter, without 3D rendering, room
+(ambience, reverb), width, profile loudness or Night compression. The studio
+and the icon register the output there when the user chooses a Windows format
+(Sonic, Dolby, DTS) or Off; so Windows Sonic no longer cuts the equalizer.
+
+One thread per process watches HKLM\SOFTWARE\MaximusAudio with
+RegNotifyChangeKeyValue (retry every 5 s if the key is absent) and
+publishes for each instance, in an atomic integer, the mode, the profile and
+the activation on its output. APOProcess applies a new mode or profile with
+maximus_set_mode; the activation switches from the original signal to the
+processed signal with a 20 ms crossfade, the engine continuing to run when
+the effect is transparent.
+Each instance identifies its output by the last device of the
+collection received at initialization, otherwise by PKEY_AudioEndpoint_GUID,
+otherwise by the property {7d4a3f21-9b8e-4e2a-b41c-6e9f01a2c301},1 that the
+installer writes in FxProperties. Unknown output: the effect stays active.
+
+The Windows audio engine (audiodg.exe) creates the effect by COM aggregation:
+the factory receives an outer object and must return the inner non-delegating
+IUnknown. The other interfaces delegate AddRef, Release and QueryInterface to
+that outer object. If the factory refused aggregation, the DLL would be loaded
+but the effect never created, and Windows would remove the whole effect chain
+from the output (driver effects lost, switch to Windows Sonic failing).
+
+The sAPO traces go through OutputDebugString and through the ETW TraceLogging
+provider "MaximusAudio.APO" {dcb38dfc-eacd-5ce2-390d-832548ef4e56}.
+
+The DLL exports DllGetClassObject, DllCanUnloadNow, DllRegisterServer and
+DllUnregisterServer. The installer registers the component and associates it
+with an effect slot of the output (MFX first, SFX/EFX depending on
+availability and options). It does not add a provider to the Windows "Spatial
+sound" menu.
+The studio distinguishes SpatialAudioDeviceConfiguration (Windows spatial
+formats) and AudioEffectsPackConfiguration (read-only state of the Maximus
+pack for the endpoint). This second API neither publishes nor selects a pack.
+The choice of a native enhancement belongs to Windows; when the pack is
+offered but not chosen, the icon menu and the studio open the
+ms-settings:sound-properties page of the endpoint. The studio bypass acts on
+the Maximus DSP, not on the pack selection in Settings.
+
+7. Build, test, install or remove
+---------------------------------
+The entry point is scripts\MaximusAudio.ps1 in the sources; CMake delivers a
+standalone version of it, MaximusAudio.ps1, at the root of the package
+(UiLanguage.ps1 and WindowsAudio.ps1 embedded, root = script folder). From the sources:
+Release runs Build + Test + Package; in the package: Status, Install,
+Uninstall.
+Package (Publish-Package) runs cmake --install --component Installation
+into dist\Installation.stage-<GUID>, then replaces dist\Installation:
+it is the only package folder; no install folder is created.
+BuildEffectPack adds the WDK validation (InfVerif) and the signed catalog
+MaximusAudioEffects.cat, shared by the two INF files.
+StorePackage (Build + Test, then the separate Store component) produces
+dist\Store\MaximusAudio_<version>_x64.msix and the public .cer certificate:
+the studio alone, without the APO (a Store package cannot install a system
+audio effect). The MSIX version is the product version of CMakeLists.txt
+(Get-ProjectVersion; the revision must be 0).
+New-MaximusAudioIcon.ps1 -StoreAssets generates the 24 logos from the SVG,
+makepri and makeappx (Windows SDK, Get-KitTool) build the package and
+Sign-MaximusAudio.ps1 -MsixPath signs it with the Publisher of
+packaging\store\Store.json. The Store re-signs the package at submission.
+CMakeLists.txt calls enable_testing() and not include(CTest): no CDash
+targets (Continuous, Nightly...) in the solution.
+On Windows 11 24H2+: Install -StudioOnly then InstallEffectPack, and
+Uninstall to also remove the logged component. Procedure and limits: README.md.
+Installation components: the package (Get-Payload; Required = MaximusAPO.dll,
+MaximusAudio.exe, MaximusAudio.ps1; Optional = MaximusAudio.cer, README.md,
+THIRD-PARTY-NOTICES.txt, TagLib-source.tar.gz, TagLib-MPL.txt) is dist\Installation from the sources
+(Get-PayloadDirectory), otherwise the folder of the delivered script. The
+effect pack is looked up by Find-PackDirectory: -PackDirectory alone if given,
+otherwise dist\EffectPack of the sources, EffectPack next to the manager, then
+the EffectPack neighbor of an Installation folder; a folder is retained only
+with the two INF files, the catalog and the DLL. Status reports them
+(Write-Components).
+The PnP state (WMI) is read (Get-ActionEndpoints) only to choose targets
+(Install without -StudioOnly) or to display the state; its failure stops
+Install before any write and degrades Status to the registry only.
+Invoke-Elevated relaunches the action in an administrator session (window
+kept open from a console, refusal of the prompt reported).
+CMake replaces the two helper imports in MaximusAudio.ps1 with their contents
+and rewrites the $script:Project assignment from UiLanguage.ps1. Keep these
+lines in sync with CMakeLists.txt. tests\LifecycleTest.ps1 verifies that CMake produces
+each expected file.
+PowerShell example from the sources: .\scripts\MaximusAudio.ps1 Release
+The README.md guide describes the device choice, the migration from the
+previous installation, signing, the checks and uninstallation from Settings.
+
+8. Main window and persistent settings
+--------------------------------------
+Left click or Enter on the icon: a single modal dialog. The native tab strip
+at the top shows eight pages in this same window: Equalizer (profile, 8/16/24/32-band
+EQ, compositions, and the separate Auto EQ correction described in section 4.9),
+Spatial sound (Maximus 3D, Windows format or Off; the eight
+output modes, the ambience, the My room editor and the scene orientation),
+Effects (creative effects for the output and the
+mic), Visualizer (style, position, colors), Mixer (sessions per application,
+then tube preamps, drive, bias, delay and pitch), Devices (Output and Mic
+panes side by side), Player and Karaoke. The Maximus
+button of the header, next to Settings, turns Maximus Audio on
+or off for the default output (DisabledEndpoints; to turn it on the icon
+applies the whole setup, pack choice included, and the button waits for its
+answer). The Settings button of the header opens the window transparency (Opacity,
+30 to 100%, in HKCU\Software\MaximusAudio\Studio; window opaque while a video
+is displayed in the studio), the online service keys, the decoder report and
+the third-party notices. A second click brings it back to the foreground.
+A second instance of MaximusAudio.exe (shortcut, Start menu) calls
+AllowSetForegroundWindow then posts WM_APP_SHOW_STUDIO to the first one, which
+opens the studio (message allowed by ChangeWindowMessageFilterEx). In MSIX,
+RunningPackaged tests GetCurrentPackageFullName; LaunchedFromPackage
+(AppInstance::GetActivatedEventArgs) distinguishes a launch from Start, which
+opens the studio, from the StartupTask startup task, which stays in the
+notification area. If the HKLM key is missing in MSIX, the error message
+points to the installation of the effect pack instead of MaximusAudio.ps1.
+The X in the title bar or Esc hides the studio in the notification area
+(StudioWindow.cpp: HideToTray) instead of closing it: playback, pages and
+settings stay as they are, the online video pauses while audio and files keep
+playing, and a one-time message (TrayHint, HKCU\Software\MaximusAudio\Studio)
+explains where the program went. Only Exit in the icon menu, or a language
+change (icon menu, or Settings through WM_APP_LANGUAGE), ends the dialog: the
+studio is then rebuilt on the same page, or at its next opening when it was
+hidden in the tray; a
+studio without the icon as owner (tests) still closes. Right click, with the
+dialog open or closed: default devices,
+volumes and mutes, spatial, mode, profile, EQ, compositions, detailed
+settings, visualizer, Windows sound settings and Exit.
+The gradient is computed in a GDI brush aligned between the dialog and its
+pages. The tabs and buttons use image lists at the screen resolution; in high
+contrast, the system colors and native labels take precedence.
+Page layout (StudioLayout.h): the studio window and every page are resizable.
+A dialog template IDD_x of MaximusAudio.rc may be followed
+by an IDD_x LAYOUT resource whose rows give, for each control, the share of the
+window growth followed by its four edges (0 stays, 100 follows the window
+edge). The template size is the minimum size of the page: WM_GETMINMAXINFO
+keeps the window from going below the sum of the minimums of what it shows, so
+no control ever leaves the view. The Settings window has the same look
+(StudioLook) at a fixed size. maximus_studio_gallery (tests\StudioGallery.cpp)
+opens the real studio and Settings, visits every page (and each source of the
+Player) at its minimum size, larger and back, and fails on a control outside
+its parent, collapsed, overlapping a sibling or whose text (glyph included)
+does not fit; with --shots it saves a PNG of each visit, per language.
+Outputs and mics come from the active Windows endpoints; volume, mute and
+default choice are separate operations. An installed device is not necessarily
+used by all applications.
+HKLM\SOFTWARE\MaximusAudio: OutputMode (DWORD 0..7), Profile (DWORD 0..10),
+Room (REG_BINARY, MaximusRoom of the My room ambience; absent = default room),
+RoomLayout (REG_BINARY, speaker positions for the selected channel layout;
+absent = 2.0 defaults), ParametricEq (REG_BINARY, global Auto EQ correction;
+absent = no correction), OutputOptions (32-byte REG_BINARY,
+MaximusOutputOptions: balance, loudness, mono, swap, limiter ceiling; global,
+absent = neutral options and the -1 dBTP ceiling; an invalid record is
+refused by the effect and ignored by the studio),
+DisabledEndpoints (REG_MULTI_SZ, Maximus effects disabled),
+SpatialOffEndpoints (REG_MULTI_SZ, Maximus 3D disabled) and SoundV3
+(140-byte REG_BINARY, MaximusSoundSettings: 32 gain slots plus a separate
+effects rack). If absent, the reader tries the 108-byte SoundV2: 8/16-band
+records keep their rack; original 32-band records keep all gains and have no
+rack. SoundV1 (3-band EQ) is the last fallback. Scene3D is a separate
+DWORD: 0 = neutral, otherwise 1 + elevation index × 13 + azimuth index
+(15-degree steps).
+PreampModels (DWORD) encodes each tube on 4 bits: the low-order bits of the
+output and the mic in bits 0..1 and 2..3 (format of the first four tubes,
+unchanged), the high-order bits in bits 4..5 and 6..7 (MaximusSettings.h:
+PreampPair, OutputPreamp, InputPreamp); an absent value means clean on both
+paths. Drive, bias and delay travel in SoundV3 (MaximusEffectRack.output_preamp
+and input_preamp).
+The named profiles are subkeys of HKCU\Software\MaximusAudio\CompositionsV4:
+a Scene value (REG_BINARY: mode, profile, MaximusSoundSettings, scene,
+preamps; 156 bytes, or 124 for a legacy graphic EQ scene) plus DisabledEndpoints
+and SpatialOffEndpoints. If the profile subkey is missing, the reader
+falls back to V3, then V2 (clean tubes), then V1 (clean scene and tubes),
+each at its original size, and resamples the 3-band EQ onto 8 bands
+(maximus_eq::upgrade).
+The window validates the settings and applies mode, profile and sound in a
+single registry transaction. The APO reads the published parameters without
+locking.
+Automatic saving: the studio has no Apply button. Each change on the
+Equalizer, Spatial sound and Effects pages arms a 300 ms timer
+(StudioWindow.cpp: Changed, Commit, Activate); when it fires, the input is
+collected without changing page or focus (the "quiet" collection) and then
+ApplyComposition writes HKLM. Enter forces Commit; WM_DESTROY flushes the
+pending change. An invalid value writes nothing and displays "(setting not
+saved)". If the settings are written but their copy into "Default" fails
+(ApplyComposition(scene, &saved): result of SyncDefaultComposition), the
+status bar says so with the Windows error instead of confirming the save;
+the next attempt copies the whole state again.
+Choosing a custom profile in the list (CBN_SELENDOK: RecallSelected) or
+Edit applies it immediately; Save and Delete remain manual ("Default"
+cannot be deleted).
+The Output and Mic panes apply the mute and the Maximus checkbox immediately,
+the volume after 250 ms (DevicesPage.cpp: FlushVolume).
+"Default" profile (Settings.cpp): after each successful write,
+SyncDefaultComposition copies the HKLM state, output lists included, into the
+HKCU "Default" composition. The per-output switches (SetMaximusEnabled,
+SetSpatialEnabled, --effects, --spatial) go through UpdateGuidList, which
+also synchronizes this profile. RestoreDefaultComposition, called by RunTray
+and when the studio opens, reapplies this profile if the HKLM key exists
+without SoundV3, SoundV2 or SoundV1 (after a reinstall).
+Uninstall removes HKLM only: the HKCU profile survives.
+Neither the icon nor the studio exposes an install, status or uninstall
+command. These actions go only through MaximusAudio.ps1 (Status, Install,
+Uninstall) or through Settings > Apps, whose UninstallString launches the
+installed copy with -Action Uninstall -Pause. MaximusAudio.exe --status
+remains a read-only audio diagnostic (outputs, mics, packs).
+
+9. Visualizer
+-------------
+Visualizer.cpp belongs to the icon. Hovering (NIN_POPUPOPEN, or a
+WM_MOUSEMOVE fallback after a pause) opens a 340 x 190 preview without
+activation, closed when the cursor leaves the icon; a double-click opens full
+screen on the cursor's monitor. Any key, click, wheel or loss of activation
+closes it. FullScreenCursor hides the pointer on entry and two seconds after
+the last movement. Moving the mouse reveals the pointer without closing the
+window. The player uses the same handler, including over the video surface.
+Leaving full screen or losing activation restores the pointer. A WASAPI
+loopback client on the default output feeds an FFT; the analysis and the
+Direct2D/DirectWrite rendering run on the icon thread, at 30 frames/s
+(preview) or 60 (full screen). The capture stops as soon as nothing is
+displayed. The capture (LoopbackCapture.cpp: audio::Loopback, KindOf and
+ReadSample decoding) and the analysis (SpectrumAnalysis.cpp: Fft, Analyzer,
+BandMeter) are separate from the rendering; maximus_studio_analysis
+(StudioTest --analysis) verifies them without a sound card: Int16, Int24 and
+Float32 formats, NaN and infinity brought back to 0, 1 kHz sine in its band,
+curve, silence, Nyquist and bass-treble order of the spectrum. Twenty-six
+styles can be chosen in the menu or on the Visualizer page: Classic spectrum,
+Disco, Oscilloscope, Mirror, Circle, Square bars, Equalizer line, Waterfall,
+Waves, then the animated scenes Bubbles, Laser, Lightning, Music notes,
+Fountains, Diamond, Disco ball, Kaleidoscope, Starfield, Fireworks, Lava lamp,
+Plasma ball, Speaker, Tunnel, VU meters, Vinyl and Aurora (VisualizerStyle;
+new styles are appended at the end so that stored values remain valid). The
+scenes, from Bubbles on, animate a Scene (Simulate: particles, lightning
+triggered by Strike on bass hits) and ignore the position. The position
+(VisualizerPlacement: Bottom, Middle, Top) gives the base from which bars and
+curves start: SidesOf returns one side {base, direction, extent} (bottom:
+upward; top: downward) or two from the central axis. Mirror and Circle ignore
+it (VisualizerStyleUsesPlacement); the option is then grayed out in the menu.
+- Square bars: 32 columns (maximum of two neighboring bands), squares with a
+  pitch of width / 32, unlit ones at 7% opacity, peak as a white square.
+- Equalizer line (DrawEqLine): SpectrumPath draws a Catmull-Rom curve
+  converted to Bezier over the 64 bands, filled at 24% and stroked in a
+  magenta, purple, cyan gradient (9 px halo, 2.5 px stroke), peaks dashed.
+  The Oscilloscope reuses it under the wave (or mirrored behind it in the
+  middle); the wave goes through quadratic Beziers.
+- Waterfall: Analyzer keeps 128 spectra (one every 50 ms, 6.4 s); the lines
+  scroll continuously from the base, the oldest one fades out.
+- Waves: spectra from 8 and 4 lines ago and the current spectrum, smoothed
+  over 3 bands (0.25 / 0.5 / 0.25), filled and stroked one in front of the
+  other.
+The full-screen title shows the style and the position. The choices are kept
+in HKCU\Software\MaximusAudio\Visualizer (Style and Placement, DWORD; absent
+or out-of-range value: Disco, Bottom).
+Colors: each style has a VisualizerPalette (bottom, middle, top gradient,
+accent, background, and hue animation); DefaultVisualizerPalette gives the
+original one, SetVisualizerPalette writes Palette<N> (REG_BINARY, N = style
+number) in the same key and ResetVisualizerPalette (Default colors) erases it.
+VisualizerThemes() lists twelve ready-made palettes (Neon, Sunset, Ocean,
+Forest, Ice, Fire, Candy, Gold, Synthwave, Matrix, Rainbow, Silver) offered by
+the "Color theme" combo of the Visualizer page (first entry Style default,
+last entry Custom; MatchVisualizerTheme finds which theme a palette equals),
+and "Apply to all styles" writes the same palette for every style.
+Cost control (FrameBudget.h): FrameGovernor measures what a frame costs the
+UI thread and keeps it under 35% of the frame interval. When the frames are
+too expensive, the quality drops within a few frames through four levels
+(VisualDetailOf: share of the particle caps, points of the waveform, rows of
+the waterfall, glow on or off); it comes back one level at a time after 2.5 s
+of calm, with a longer wait after each relapse. At the lowest level the
+cadence stretches (up to four times) instead, so the duty stays bounded.
+The studio's Visualizer page hosts a panel (RegisterVisualizerPanel) that
+shows the current style at 30 frames/s. If the capture returns no sound and
+only this panel is open, Advance replaces the samples with Demo: a synthetic
+dance loop at 124 BPM (kick drum, bass, pad, arpeggio, hi-hat), with the
+banner "Demo: no sound playing". The hover preview and the full screen stay
+silent without sound.
+
+The same capture feeds the equalizer levels. AcquireSpectrum and
+ReleaseSpectrum count the subscribers (visible EQ control); the capture stops
+when there is neither a subscriber nor a visualizer window left.
+SpectrumBands(n, levels) measures n bands centered on band_hz(i, n), bounded
+by center / sqrt(r) and center x sqrt(r), on an 8,192-point Hann FFT
+(BandMeter: about 6 Hz per point and 170 ms at 48 kHz). The visualizer keeps
+a 2,048-point FFT (Analyzer), which is more responsive. The full scale of a
+sine is 3N²/32; -60..0 dB is mapped to 0..1. With 2,048 points, a 55 Hz sine
+spilled over at -19 dB onto the 20 and 32 Hz bands; with 8,192, it stays in
+the 50 Hz band. EqualizerControl.cpp polls the spectrum every 33 ms while the
+page is visible and the window is not minimized (otherwise every 250 ms, with
+the capture released), rises fast, falls slowly and holds the peak for 0.6 s.
+It also requests a continuous spectrum (SpectrumCurve: 112 points from 14 Hz
+to 28 kHz, smoothed to 1/6 octave).
+
+Equalizer chart (EqualizerControl.cpp): anti-aliased Direct2D/DirectWrite
+rendering on a target bound to the DC of a double buffer, after the studio
+gradient. Continuous logarithmic frequency axis from 14 Hz to 28 kHz (half an
+octave of margin for the extreme handles), gain axis ±14 dB, grid per decade
+and every 3 dB, spectrum zones in alternating bands. Behind: the spectrum of
+the sound being played, a gradient surface and a line of held peaks. In
+front: the actual response of the engine's filter bank (UserEqBank evaluated
+at 96 kHz on 256 points, recomputed only when a gain changes, even with the EQ
+off), surface filled up to 0 dB, halo and stroke in a pink, purple, cyan
+gradient; dashed gray stroke if the equalizer is off. Each band has a stem
+from 0 dB and a handle; the band that is hovered, grabbed or has focus is
+lit, with a value bubble and a header "Band n · frequency · zone: gain ·
+level".
+
+10. UI language
+---------------
+English is the source language of the program: every text of the studio, the
+tray menu, the tooltips, the messages and the command line, like every message
+of the installer manager MaximusAudio.ps1, is written in English in the
+sources. Another language is one gettext-style catalog, locales\<tag>.po
+(UTF-8; header lines Language: <tag> and Language-Name: <native name>; msgid =
+the English text, msgstr = its translation; the %ls, %d and {0} placeholders
+are kept). The catalogs shipped are ar, bn, de, es, fr, hi, id, it, ja, ko,
+nl, pl, pt-BR, ru, th, tr, uk, ur, vi, zh-CN and zh-TW; locales\fr.po is the
+reference and must translate every text, the others may lag behind (a text
+without a translation is shown in English; the machine-made catalogs cover 67
+to 100 % of the texts, de being complete; the installer messages of ja stay
+English, because the installer sections of a catalog only accept ASCII; the
+country names of the IPTV list come from the ICU data of Windows in each
+language).
+Adding a language means adding one
+.po file, with no code change, up to 62 catalogs (the language list holds 64
+entries with Automatic and English). At build time, CMake
+embeds every locales\*.po in MaximusAudio.exe (RCDATA resources LOCALE_<tag>)
+and installs the locales\ folder in the package next to MaximusAudio.ps1,
+which reads the same files.
+I18n.cpp (maximus_studio_core library) loads the embedded catalogs.
+CurrentUiLanguage returns the tag of the active catalog ("en" for English).
+The choice is stored in HKCU\Software\MaximusAudio, REG_SZ value Language
+(auto or a tag such as fr; absent = auto), and LanguageChoiceCount,
+LanguageLabel, CurrentLanguageChoice and SetLanguageChoice expose it as a
+numbered choice: 0 = Automatic, 1 = English, 2.. = the catalogs in tag order,
+labeled with their native name (SetLanguageChoice stores it; SetUiLanguage
+forces a language without writing, for the tests). In automatic mode,
+WindowsUiLanguage walks the languages of GetUserPreferredUILanguages
+(MUI_LANGUAGE_NAME), or GetUserDefaultUILanguage if there are none, and keeps
+the first one that has a catalog; MatchUiLanguage compares the exact tag, then
+the Chinese script or region (zh-Hans gives zh-CN; zh-Hant, zh-TW, zh-HK and
+zh-MO give zh-TW; any other zh tag gives zh-CN), then the primary subtag alone
+(fr-CA gives fr), then any catalog of the same primary language (pt-PT gives
+pt-BR). An English tag met first, or no match, gives English.
+Tr(L"English text") looks the text up in the active catalog (the English text
+is the key; the catalogs are read on first use) and returns the translation,
+or the text itself: a text without a translation stays in English. TrFormat
+accepts printf specifiers identical in both languages (%ls for a wide
+string); TrNoop marks the texts of static tables, translated on display.
+UiLanguageCode returns the primary subtag of the active language, UiLocaleName
+"en-US" for English or else the catalog tag (the locale given to WebView2 and
+DirectWrite), and DecimalPoint the decimal separator of that locale. The
+dialogs of MaximusAudio.rc are in English (LANGUAGE 0x09, 0x01);
+TranslateDialog translates the caption and the direct children (except Edit,
+ComboBox, ListBox and #32770 pages), and the studio calls it after each page
+creation. The right click offers Language: Automatic (Windows), English, then
+each installed catalog under its native name, and the Settings dialog offers
+the same choice; on a change, the tooltip is rewritten and an open studio is
+closed then reopened on the same page (Settings posts WM_APP_LANGUAGE to the
+tray once OK has saved the choice, because the studio the tray owns is only
+hidden when it is closed; a studio hidden in the tray opens in the new
+language the next time, and a studio without the tray, as in the tests, only
+announces that the language changes the next time it opens).
+The registry keys and values, the command-line options and the stored name of
+the default composition (kDefaultComposition, immutable HKCU key, stored as
+Par d\u00e9faut) are never translated: CompositionDisplayName displays
+"Default" in English and CompositionName maps "Default" or the stored name
+back to that key.
+The PowerShell manager and build tools follow the same rule: their messages are
+English keys, Get-Text 'English text', translated from the same
+locales\<tag>.po files, which UiLanguage.ps1 reads (Find-UiTag
+applies the same matching as MatchUiLanguage, Chinese included); the installer
+messages of the Latin-script catalogs stay ASCII, like the scripts, and the
+catalogs of the other scripts (and Vietnamese) leave them in English, because
+the Windows PowerShell 5.1 console may not display those characters.
+The INF files of the pack have [Strings] (English) and [Strings.000c] (all the
+French variants); Windows picks one section per installation, hence the
+repeated GUIDs in both. The MSIX manifest declares en-US (default) and fr-CA;
+its description comes from packaging\store\Strings\<language>\Resources.resw
+(ms-resource:AppDescription), compiled by makepri.
+Test maximus_studio_language (StudioTest --language <sources>) checks every
+catalog (header, duplicates, placeholders, ASCII installer texts, share of
+translated texts, agreement with the embedded copy), the completeness of
+fr.po against the texts found in src\studio, in the .rc dialogs and in the
+installer scripts, stale entries, the catalog chosen for Windows language tags
+and that the INF sections [Strings] and [Strings.000c] have the same keys.
+
+11. Player, karaoke and online services
+---------------------------------------
+The Player and the Karaoke are not part of the compositions. The Player
+(PlayerPage.cpp) plays files, streams and playlists with Media Foundation:
+IMFMediaEngine in window mode (MF_MEDIA_ENGINE_PLAYBACK_HWND), sharing a
+Direct3D 11 device for hardware decoding (DXGI). No decoder is bundled (neither
+FFmpeg nor any licensed codec): MediaFormats.cpp lists the file extensions
+offered and the report of decoders and displays; HEVC, VP9, AV1, MPEG-2 and
+Web Media are added through Microsoft's official extensions. HDR output
+depends on Windows, the graphics card and the display: it has not been
+verified. The sound goes out through the default output, hence through Maximus.
+Sources: Radio Browser (popular, genres, decades, French-language, regions, favorites), TV
+and IPTV (the Free-TV lists by topic and country, fetched from GitHub when opened with a
+copy kept in %LOCALAPPDATA%\MaximusAudio\Iptv by IptvLists.cpp, nothing
+bundled, plus the user's own M3U lists), YouTube, SoundCloud and Twitch,
+external media (ExternalMedia: depth 6, 5000 files), this computer (LocalMedia.cpp,
+below), the network (NetworkMedia.cpp,
+below) and the queue (1000
+items, saved as M3U8). Favorites, IPTV lists, the last list chosen and
+volume: HKCU\Software\MaximusAudio\Player. External SRT and WebVTT subtitles
+(Subtitles.cpp); the tracks embedded in the containers are not read.
+Update list (IptvUpdate.cpp, on a worker thread of the Player): the sources of
+the list (iptv::Sources: Free-TV, then the iptv-org list of the country or of
+the topic's language filtered by category; a user list alone) are read, the
+links are deduplicated (LinkKey: scheme ignored, host in lower case), then
+probed 16 at a time, 6 at most per host (Scheduler). ProbeChannel follows an
+HLS list over 4 hops of 64 KB at most (MediaRead::Sample), reads 4 KB of the
+first and last segments and requires an audio or video signature
+(IsMediaSample); AES-128 is accepted, SAMPLE-AES and other key formats are
+dropped (DRM), DASH manifests are kept, YouTube and Dailymotion pages only
+need to answer. The channels alive are deduplicated by name (ChannelKey) and
+written to Iptv\Checked\<slug|all|user_xxx>.m3u8, which the Player opens in
+place of the network list afterwards. A list is never replaced when nothing
+answered; changing list or source cancels the update (UpdateProgress::cancel).
+The Media Engine raises MF_MEDIA_ENGINE_EVENT_STALLED between HLS segments
+while the clock still runs: only WAITING shows "Buffering...".
+Media without a picture (radio, audio files, an audio-only stream): the video
+surface shows the visualizer panel (VideoPanel.cpp: ShowVisual, with the
+caption drawn over it) instead of an empty black rectangle; it has the style
+and color theme chosen on the Visualizer page and stops drawing when hidden.
+Casting (Casting.cpp): DLNA/UPnP AV through SSDP and SOAP AVTransport, a local
+file served by an HTTP server limited to the interface that reaches the device
+and to the duration of the casting; Miracast through the Windows Cast pane.
+The streams of the online services are never cast.
+
+Network source (NetworkMedia.cpp): two kinds of places are listed. UPnP/DLNA
+media servers answer an SSDP search; their ContentDirectory service is browsed
+(Browse) and searched (Search, when the server declares what it can search in
+GetSearchCapabilities; DIDL-Lite results, items that are not audio or video
+left out). Windows places are the mapped drives, the computers of the Network
+folder with their shared folders, and the shares typed by the user (\\host\share,
+//host/share or smb://host/share, kept in
+HKCU\Software\MaximusAudio\Player\NetworkShares). Discovery, browsing and
+search block, so they run on worker threads and can be cancelled; the SMB
+credentials are those of the Windows session. The tags of a network file are
+not read (the Karaoke falls back on the file name). NFS, FTP, WebDAV and
+mDNS are not supported. Tests replace the network with a fake discovery and a
+fake UPnP server (SetDiscovery, Network.h SetTransport).
+
+This computer source (LocalMedia.cpp, a file-system module without any window):
+Places() lists the entire computer, the folders of the user that exist and are not
+on a network volume (Music, Videos, Downloads, Desktop, Documents, Pictures, by
+SHGetKnownFolderPath) and the fixed drives (DRIVE_FIXED, not SUBST); removable
+media belong to ExternalMedia. Roots() turns a choice into the folders to read: the
+entire computer is the folders of the user first, so that their files come at
+once, then each drive. Scan() walks them with FindFirstFileExW (basic information,
+large fetch, \\?\ prefix from 240 characters) on a worker thread of the Player:
+the files of a folder in the order of text::CompareNames (locale, case, digits
+as numbers), then its subfolders; hidden and system entries, junctions and
+symbolic links (the loops they make), paths of MAX_PATH characters or more and
+the folders of SkipFolder (recycle bin, System
+Volume Information, AppData, WindowsApps, node_modules, .git, Steam's
+steamapps\common, and under a drive root Windows, Program Files, ProgramData,
+Recovery) are left out; the depth is limited to 48 levels. The placeholders of a
+cloud service are walked like any folder, but a .ts or .mts that is not stored
+locally is not read (that would download it). Classify() decides
+from the name and the size alone: the extension must be one of
+formats::MediaExtensions(), a file under 100 KiB is skipped, and a .ts or .mts
+(TypeScript sources have the same extensions) must be 1 MiB or more and its
+first 512 bytes must repeat the 0x47 sync byte every 188, 192 or 204 bytes.
+Progress calls (at most every 400 ms, the first at once) post a WM_APP_LOCAL batch
+to the Player, which appends the rows (the selection and the scroll stay) and
+ignores a batch of an older search (scanToken). At most 30000 files (a list box
+holds 32767 items); a search is cancelled (an atomic flag read between two
+directories) when the source or the place changes or the page is destroyed. The
+list is kept in memory for ten minutes; Refresh searches again. SetPlacesForTest
+gives the tests a prepared tree, which is also how StudioTest drives the source
+without touching the real disks.
+
+MediaDownload.cpp streams direct files via WinHTTP and converts local files
+with MediaTranscoder. Both write to a sibling file and publish without
+replacement. RunTransfer also drives the optional AutoEqWorkflow.cpp download
+of the AutoEq index and selected filter file. HeadphonePresets.cpp filters the
+index locally and imports a draft; only Apply writes the correction.
+
+Online services (OnlineServices.cpp, WebPlayer.cpp): YouTube (IFrame API),
+SoundCloud (Widget) and Twitch (embedded player) are displayed in their
+official player, in WebView2, from a page served from memory
+(online::kEmbedPage, data in %LOCALAPPDATA%\MaximusAudio\WebView2). No stream
+is extracted, downloaded or cached; only the search results stay in memory
+(50 queries, 30 minutes). Minimum sizes (online::MinimumViewport, in DIPs):
+YouTube 200 x 200, Twitch 400 x 300. FitsPanel decides whether the player
+stays in the panel; otherwise it moves into the video window (VideoPanel
+Detach + SetMinimumPicture). Outside the Player page, a video that is playing
+moves into a 16:9 overlay window of at least 480 x 270 (CompactViewport);
+closing the picture pauses the video (HoldWebPlayer). The main window stays
+opaque as long as a picture is displayed in the studio (HoldOpaque). The API
+keys are the user's own, encrypted with DPAPI
+(HKCU\Software\MaximusAudio\Services, REG_BINARY); with no key, and if
+Settings > Player allows it (the default), the search goes through the
+endpoints of the sites (YouTube InnerTube youtubei/v1/search; SoundCloud
+api-v2 with the client_id read from the soundcloud.com scripts; Twitch
+gql.twitch.tv with the Client-Id of the twitch.tv page), the identifiers
+being kept in memory and renewed once if they are refused. The browser opens
+only through the Website button.
+Network (Network.cpp): WinHTTP, no cookies, agent MaximusAudio/<version>.
+
+Karaoke (Karaoke.cpp, KaraokePage.cpp): an MTA thread reads the track
+published in the Windows media controls (GlobalSystemMediaTransportControls)
+or reported by the Player (which takes priority for 2 s), looks up its lyrics
+on LRCLIB (artist, title, album, duration; 32 results kept in memory;
+automatic search enabled by default) and keeps a playback clock. For a web
+radio, the same thread asks the station for its current title (ICY metadata,
+IcyMetadata.cpp, every 15 s, only while automatic search is on) and treats it
+as the track being played. Lyrics.cpp reads the LRC format, cleans up the
+titles and ranks the answers of the exact, title-only and free-text
+searches. The visualizer overlays the current line and the next one;
+Karaoke opens it full screen or in the foreground. The look of the lyrics is
+data (LyricsLook.cpp, drawn by LyricsPainter.cpp): twelve themes (Classic,
+Neon, Gold, Retro, Sunset, Ocean, Fire, Ice, Cinema, Matrix, Candy, Silver) and
+eleven motions of the lines (None, Fade, Slide, Zoom, Beat pulse, Wave, Typewriter,
+Glow, Shake, Bouncing ball, Sparkles), chosen on the Karaoke page and kept as numbers
+(LyricsTheme, LyricsMotion, LyricsHighlight in
+HKCU\Software\MaximusAudio\Karaoke; append only); the sung part of the
+current line is highlighted by a sweep that follows the time stamps.
+
+Licenses and service terms: docs\Licenses-and-Third-Party-Services.md.
+Pure tests: maximus_studio_test --media (links, lists, subtitles, LRC, track
+metadata, player sizes, local loopback casting).

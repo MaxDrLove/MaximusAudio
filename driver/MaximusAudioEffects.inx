@@ -1,0 +1,231 @@
+; Template (.inx, like the WDK stampinf) for the Windows 11 24H2+ x64 effect pack (user-mode APO, no kernel
+; service). CMake (CMakeLists.txt) cuts the two INF files Windows requires from it, each from its ";@ <file>"
+; line, and stamps DriverVer with the version and MAXIMUS_RELEASE_DATE.
+; An INF declares a single class: like Microsoft's effect packs (Voice Clarity), an extension of the Computer
+; node (COMPUTER\Generic) creates the software component SWC\VEN_MAXIMUS&AUDIO_EFFECTPACK, and the component
+; INF (class AudioProcessingObject) installs the APO. Both INF files share the catalog MaximusAudioEffects.cat.
+
+;@ MaximusAudioEffects.inf
+; Schema V2 (...260101, the one Voice Clarity uses): schema V1 (...260001) limits the pack to the
+; Bluetooth/USB buses declared by ,30/,31 (reasons 2 and 4 of EffectPackApplicabilityCheck) and excludes
+; built-in cards; with V2 and no ,30/,31, the pack is offered on every bus.
+[Version]
+Signature="$Windows NT$"
+Class=AudioProcessingObject
+ClassGuid={5989FCE8-9CD0-467D-8A6A-5419E31529D4}
+Provider=%Maximus%
+DriverVer=12/19/2026,1.0.0.0
+CatalogFile=MaximusAudioEffects.cat
+PnpLockdown=1
+
+[Manufacturer]
+%Maximus%=Models,NTamd64.10.0...26100
+[Models.NTamd64.10.0...26100]
+%Component%=Effects,SWC\VEN_MAXIMUS&AUDIO_EFFECTPACK
+[Effects.NT]
+CopyFiles=Payload
+AddReg=Factories,RenderPack,CapturePack
+[Effects.NT.Services]
+AddService=,2
+[DestinationDirs]
+Payload=13
+[Payload]
+MaximusAPO.dll
+[SourceDisksNames]
+1=%Component%
+[SourceDisksFiles]
+MaximusAPO.dll=1
+
+[Factories]
+HKR,,FriendlyName,,%Component%
+HKR,Classes\CLSID\%RenderAPO%,,,%RenderName%
+HKR,Classes\CLSID\%RenderAPO%\InprocServer32,,0x20000,%13%\MaximusAPO.dll
+HKR,Classes\CLSID\%RenderAPO%\InprocServer32,ThreadingModel,,Both
+HKR,AudioEngine\AudioProcessingObjects\%RenderAPO%,FriendlyName,,%RenderName%
+HKR,AudioEngine\AudioProcessingObjects\%RenderAPO%,Copyright,,%Maximus%
+HKR,AudioEngine\AudioProcessingObjects\%RenderAPO%,MajorVersion,0x10001,1
+HKR,AudioEngine\AudioProcessingObjects\%RenderAPO%,MinorVersion,0x10001,0
+HKR,AudioEngine\AudioProcessingObjects\%RenderAPO%,Flags,0x10001,15
+HKR,AudioEngine\AudioProcessingObjects\%RenderAPO%,MinInputConnections,0x10001,1
+HKR,AudioEngine\AudioProcessingObjects\%RenderAPO%,MaxInputConnections,0x10001,1
+HKR,AudioEngine\AudioProcessingObjects\%RenderAPO%,MinOutputConnections,0x10001,1
+HKR,AudioEngine\AudioProcessingObjects\%RenderAPO%,MaxOutputConnections,0x10001,1
+HKR,AudioEngine\AudioProcessingObjects\%RenderAPO%,MaxInstances,0x10001,0xffffffff
+HKR,AudioEngine\AudioProcessingObjects\%RenderAPO%,NumAPOInterfaces,0x10001,1
+HKR,AudioEngine\AudioProcessingObjects\%RenderAPO%,APOInterface0,,%IAudioProcessingObject%
+HKR,Classes\CLSID\%CaptureAPO%,,,%CaptureName%
+HKR,Classes\CLSID\%CaptureAPO%\InprocServer32,,0x20000,%13%\MaximusAPO.dll
+HKR,Classes\CLSID\%CaptureAPO%\InprocServer32,ThreadingModel,,Both
+HKR,AudioEngine\AudioProcessingObjects\%CaptureAPO%,FriendlyName,,%CaptureName%
+HKR,AudioEngine\AudioProcessingObjects\%CaptureAPO%,Copyright,,%Maximus%
+HKR,AudioEngine\AudioProcessingObjects\%CaptureAPO%,MajorVersion,0x10001,1
+HKR,AudioEngine\AudioProcessingObjects\%CaptureAPO%,MinorVersion,0x10001,0
+HKR,AudioEngine\AudioProcessingObjects\%CaptureAPO%,Flags,0x10001,15
+HKR,AudioEngine\AudioProcessingObjects\%CaptureAPO%,MinInputConnections,0x10001,1
+HKR,AudioEngine\AudioProcessingObjects\%CaptureAPO%,MaxInputConnections,0x10001,1
+HKR,AudioEngine\AudioProcessingObjects\%CaptureAPO%,MinOutputConnections,0x10001,1
+HKR,AudioEngine\AudioProcessingObjects\%CaptureAPO%,MaxOutputConnections,0x10001,1
+HKR,AudioEngine\AudioProcessingObjects\%CaptureAPO%,MaxInstances,0x10001,0xffffffff
+HKR,AudioEngine\AudioProcessingObjects\%CaptureAPO%,NumAPOInterfaces,0x10001,1
+HKR,AudioEngine\AudioProcessingObjects\%CaptureAPO%,APOInterface0,,%IAudioProcessingObject%
+
+[RenderPack]
+HKR,%RenderKey%,%Schema%,,%SchemaV2%
+HKR,%RenderKey%,%DisplayName%,,%Component%
+HKR,%RenderKey%,%Author%,,%Maximus%
+HKR,%RenderKey%,%Major%,0x10001,1
+HKR,%RenderKey%,%Minor%,0x10001,0
+HKR,%RenderKey%\FxProperties,%ApplyRender%,0x10001,1
+HKR,%RenderKey%\FxProperties,%Enumerator%,0x10000,"*"
+HKR,%RenderKey%\FxProperties,%Association%,0x10000,%Speaker%,%Headphones%,%HeadMounted%,%DesktopSpeaker%,%RoomSpeaker%,%ComSpeaker%,%LfeSpeaker%,%Handset%,%Headset%,%Speakerphone%,%EchoSuppressing%,%EchoCanceling%,%Analog%,%Digital%,%Line%,%Spdif%,%Hdmi%,%DisplayPort%
+HKR,%RenderKey%\FxProperties,%MFX%,,%RenderAPO%
+HKR,%RenderKey%\FxProperties,%CompositeMFX%,0x10000,%RenderAPO%
+HKR,%RenderKey%\FxProperties,%MFXModes%,0x10000,%DefaultMode%
+
+[CapturePack]
+HKR,%CaptureKey%,%Schema%,,%SchemaV2%
+HKR,%CaptureKey%,%DisplayName%,,%Component%
+HKR,%CaptureKey%,%Author%,,%Maximus%
+HKR,%CaptureKey%,%Major%,0x10001,1
+HKR,%CaptureKey%,%Minor%,0x10001,0
+HKR,%CaptureKey%\FxProperties,%ApplyCapture%,0x10001,1
+HKR,%CaptureKey%\FxProperties,%Enumerator%,0x10000,"*"
+HKR,%CaptureKey%\FxProperties,%Association%,0x10000,%Mic%,%DesktopMic%,%PersonalMic%,%OmniMic%,%MicArray%,%ProcessingArray%,%Handset%,%Headset%,%Speakerphone%,%EchoSuppressing%,%EchoCanceling%,%Line%
+HKR,%CaptureKey%\FxProperties,%MFX%,,%CaptureAPO%
+HKR,%CaptureKey%\FxProperties,%CompositeMFX%,0x10000,%CaptureAPO%
+HKR,%CaptureKey%\FxProperties,%MFXModes%,0x10000,%DefaultMode%,%CommunicationsMode%,%SpeechMode%
+
+; English by default; [Strings.000c] serves every French variant. Windows picks a single section per
+; installation: every key, GUIDs included, must appear in both (checked by StudioTest).
+; The product name, Maximus Audio Effects, is not translated.
+[Strings]
+Maximus="Maximus Audio"
+Component="Maximus Audio Effects"
+RenderName="Maximus Audio - Playback"
+CaptureName="Maximus Audio - Microphone"
+RenderAPO="{A524384B-7BEB-4118-A024-43F2FBC057A5}"
+CaptureAPO="{85E2BA6E-27E7-4871-BCAF-3D6262C5ED82}"
+IAudioProcessingObject="{FD7F2B29-24D0-4B5C-B177-592C39F9CA10}"
+RenderKey="EffectPackRegistration\{9CB53AC3-BB2C-483C-BBB0-D06263E743BB}"
+CaptureKey="EffectPackRegistration\{182D1F8C-1EBB-44E8-A46C-EBA1BA834FCE}"
+SchemaV2="{7ABF23D9-727E-4D0B-86A3-DD501D260101}"
+Schema="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},29"
+DisplayName="{B725F130-47EF-101A-A5F1-02608C9EEBAC},10"
+Author="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},26"
+Major="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},24"
+Minor="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},25"
+ApplyRender="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},32"
+ApplyCapture="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},33"
+Enumerator="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},23"
+Association="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},0"
+MFX="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},6"
+CompositeMFX="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},14"
+MFXModes="{D3993A3F-99C2-4402-B5EC-A92A0367664B},6"
+DefaultMode="{C18E2F7E-933D-4965-B7D1-1EEF228D2AF3}"
+CommunicationsMode="{98951333-B9CD-48B1-A0A3-FF40682D73F7}"
+SpeechMode="{FC1CFC9B-B9D6-4CFA-B5E0-4BB2166878B2}"
+Speaker="{DFF21CE1-F70F-11D0-B917-00A0C9223196}"
+Headphones="{DFF21CE2-F70F-11D0-B917-00A0C9223196}"
+HeadMounted="{DFF21CE3-F70F-11D0-B917-00A0C9223196}"
+DesktopSpeaker="{DFF21CE4-F70F-11D0-B917-00A0C9223196}"
+RoomSpeaker="{DFF21CE5-F70F-11D0-B917-00A0C9223196}"
+ComSpeaker="{DFF21CE6-F70F-11D0-B917-00A0C9223196}"
+LfeSpeaker="{DFF21CE7-F70F-11D0-B917-00A0C9223196}"
+Handset="{DFF21DE1-F70F-11D0-B917-00A0C9223196}"
+Headset="{DFF21DE2-F70F-11D0-B917-00A0C9223196}"
+Speakerphone="{DFF21DE3-F70F-11D0-B917-00A0C9223196}"
+EchoSuppressing="{DFF21DE4-F70F-11D0-B917-00A0C9223196}"
+EchoCanceling="{DFF21DE5-F70F-11D0-B917-00A0C9223196}"
+Analog="{DFF21FE1-F70F-11D0-B917-00A0C9223196}"
+Digital="{DFF21FE2-F70F-11D0-B917-00A0C9223196}"
+Line="{DFF21FE3-F70F-11D0-B917-00A0C9223196}"
+Spdif="{DFF21FE5-F70F-11D0-B917-00A0C9223196}"
+Hdmi="{D1B9CC2A-F519-417F-91C9-55FA65481001}"
+DisplayPort="{E47E4031-3EA6-418D-8F9B-B73843CCBA97}"
+Mic="{DFF21BE1-F70F-11D0-B917-00A0C9223196}"
+DesktopMic="{DFF21BE2-F70F-11D0-B917-00A0C9223196}"
+PersonalMic="{DFF21BE3-F70F-11D0-B917-00A0C9223196}"
+OmniMic="{DFF21BE4-F70F-11D0-B917-00A0C9223196}"
+MicArray="{DFF21BE5-F70F-11D0-B917-00A0C9223196}"
+ProcessingArray="{DFF21BE6-F70F-11D0-B917-00A0C9223196}"
+
+[Strings.000c]
+Maximus="Maximus Audio"
+Component="Maximus Audio Effects"
+RenderName="Maximus Audio - Lecture"
+CaptureName="Maximus Audio - Micro"
+RenderAPO="{A524384B-7BEB-4118-A024-43F2FBC057A5}"
+CaptureAPO="{85E2BA6E-27E7-4871-BCAF-3D6262C5ED82}"
+IAudioProcessingObject="{FD7F2B29-24D0-4B5C-B177-592C39F9CA10}"
+RenderKey="EffectPackRegistration\{9CB53AC3-BB2C-483C-BBB0-D06263E743BB}"
+CaptureKey="EffectPackRegistration\{182D1F8C-1EBB-44E8-A46C-EBA1BA834FCE}"
+SchemaV2="{7ABF23D9-727E-4D0B-86A3-DD501D260101}"
+Schema="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},29"
+DisplayName="{B725F130-47EF-101A-A5F1-02608C9EEBAC},10"
+Author="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},26"
+Major="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},24"
+Minor="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},25"
+ApplyRender="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},32"
+ApplyCapture="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},33"
+Enumerator="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},23"
+Association="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},0"
+MFX="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},6"
+CompositeMFX="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},14"
+MFXModes="{D3993A3F-99C2-4402-B5EC-A92A0367664B},6"
+DefaultMode="{C18E2F7E-933D-4965-B7D1-1EEF228D2AF3}"
+CommunicationsMode="{98951333-B9CD-48B1-A0A3-FF40682D73F7}"
+SpeechMode="{FC1CFC9B-B9D6-4CFA-B5E0-4BB2166878B2}"
+Speaker="{DFF21CE1-F70F-11D0-B917-00A0C9223196}"
+Headphones="{DFF21CE2-F70F-11D0-B917-00A0C9223196}"
+HeadMounted="{DFF21CE3-F70F-11D0-B917-00A0C9223196}"
+DesktopSpeaker="{DFF21CE4-F70F-11D0-B917-00A0C9223196}"
+RoomSpeaker="{DFF21CE5-F70F-11D0-B917-00A0C9223196}"
+ComSpeaker="{DFF21CE6-F70F-11D0-B917-00A0C9223196}"
+LfeSpeaker="{DFF21CE7-F70F-11D0-B917-00A0C9223196}"
+Handset="{DFF21DE1-F70F-11D0-B917-00A0C9223196}"
+Headset="{DFF21DE2-F70F-11D0-B917-00A0C9223196}"
+Speakerphone="{DFF21DE3-F70F-11D0-B917-00A0C9223196}"
+EchoSuppressing="{DFF21DE4-F70F-11D0-B917-00A0C9223196}"
+EchoCanceling="{DFF21DE5-F70F-11D0-B917-00A0C9223196}"
+Analog="{DFF21FE1-F70F-11D0-B917-00A0C9223196}"
+Digital="{DFF21FE2-F70F-11D0-B917-00A0C9223196}"
+Line="{DFF21FE3-F70F-11D0-B917-00A0C9223196}"
+Spdif="{DFF21FE5-F70F-11D0-B917-00A0C9223196}"
+Hdmi="{D1B9CC2A-F519-417F-91C9-55FA65481001}"
+DisplayPort="{E47E4031-3EA6-418D-8F9B-B73843CCBA97}"
+Mic="{DFF21BE1-F70F-11D0-B917-00A0C9223196}"
+DesktopMic="{DFF21BE2-F70F-11D0-B917-00A0C9223196}"
+PersonalMic="{DFF21BE3-F70F-11D0-B917-00A0C9223196}"
+OmniMic="{DFF21BE4-F70F-11D0-B917-00A0C9223196}"
+MicArray="{DFF21BE5-F70F-11D0-B917-00A0C9223196}"
+ProcessingArray="{DFF21BE6-F70F-11D0-B917-00A0C9223196}"
+
+;@ MaximusAudioEffectsExtension.inf
+[Version]
+Signature="$Windows NT$"
+Class=Extension
+ClassGuid={E2F84CE7-8EFA-411C-AA69-97454CA4CB57}
+Provider=%Maximus%
+ExtensionId={266D7395-3CDD-49AC-8791-B4A7749735A5}
+DriverVer=12/19/2026,1.0.0.0
+CatalogFile=MaximusAudioEffects.cat
+PnpLockdown=1
+
+[Manufacturer]
+%Maximus%=Models,NTamd64.10.0...26100
+[Models.NTamd64.10.0...26100]
+%Extension%=Extension,COMPUTER\Generic
+[Extension.NT]
+[Extension.NT.Components]
+AddComponent=MaximusAudioEffects,,Component
+[Component]
+ComponentIDs=VEN_MAXIMUS&AUDIO_EFFECTPACK
+
+; Same name as the component: Windows only shows Maximus Audio Effects.
+[Strings]
+Maximus="Maximus Audio"
+Extension="Maximus Audio Effects"
+
+[Strings.000c]
+Maximus="Maximus Audio"
+Extension="Maximus Audio Effects"

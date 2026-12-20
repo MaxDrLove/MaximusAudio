@@ -1,0 +1,26 @@
+# Windows tools read these files: keep CRLF whatever the checkout settings are.
+*.ps1 text eol=crlf
+*.inf text eol=crlf
+*.inx text eol=crlf
+
+# Sources and documents: normalized to LF in the repository, native line endings in the working tree.
+*.cpp text
+*.h text
+*.rc text
+*.def text
+*.md text
+*.txt text
+*.json text
+*.cmake text
+*.po text
+*.tsv text
+*.svg text
+*.appxmanifest text
+*.resw text
+
+# Binary files.
+*.ico binary
+*.png binary
+*.gz binary
+*.cer binary
+*.msix binary

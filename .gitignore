@@ -1,0 +1,30 @@
+# Build caches and deliverables: rebuilt with scripts\MaximusAudio.ps1 (Build, Package, BuildEffectPack, StorePackage).
+/build/
+/dist/
+
+# Signing material and secrets must never be committed.
+*.pfx
+*.p12
+*.snk
+*.pem
+*.key
+*.env
+
+# Visual Studio and editor state (the shared .vscode settings are tracked).
+.vs/
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+/.vscode/*
+!/.vscode/settings.json
+!/.vscode/tasks.json
+!/.vscode/launch.json
+!/.vscode/extensions.json
+
+# Temporary files and test output.
+*.tmp
+*.log
+*.stage-*
+*.previous-*
+CMakeUserPresets.json

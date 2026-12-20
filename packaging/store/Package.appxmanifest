@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Template of the Microsoft Store MSIX package. MaximusAudio.ps1 StorePackage replaces the {{...}} tokens
+     with the values of Store.json, then writes AppxManifest.xml into dist\Store\stage. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop rescap">
+
+  <Identity Name="{{IdentityName}}" Publisher="{{Publisher}}" Version="{{Version}}" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Maximus Audio</DisplayName>
+    <PublisherDisplayName>{{PublisherDisplayName}}</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>ms-resource:AppDescription</Description>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <!-- English by default, French according to the Windows language: texts in Strings\<language>\Resources.resw. -->
+  <Resources>
+    <Resource Language="en-US" />
+    <Resource Language="fr-CA" />
+  </Resources>
+
+  <Applications>
+    <Application Id="MaximusAudio" Executable="MaximusAudio.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Maximus Audio"
+        Description="ms-resource:AppDescription"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile
+          ShortName="Maximus Audio"
+          Wide310x150Logo="Assets\Wide310x150Logo.png"
+          Square71x71Logo="Assets\Square71x71Logo.png"
+          Square310x310Logo="Assets\Square310x310Logo.png">
+          <uap:ShowNameOnTiles>
+            <uap:ShowOn Tile="square150x150Logo" />
+            <uap:ShowOn Tile="wide310x150Logo" />
+            <uap:ShowOn Tile="square310x310Logo" />
+          </uap:ShowNameOnTiles>
+        </uap:DefaultTile>
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#18274A" />
+      </uap:VisualElements>
+
+      <Extensions>
+        <!-- Tray icon at sign-in (can be turned off in Settings > Apps > Startup). -->
+        <desktop:Extension Category="windows.startupTask" Executable="MaximusAudio.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="MaximusAudioTray" Enabled="true" DisplayName="Maximus Audio" />
+        </desktop:Extension>
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="MaximusAudio.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="MaximusAudio.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <!-- Microphone: only the Auto EQ tests started by the user (peak level, response measurement) capture it, analyzed in
+       memory and never recorded or sent; the rest of the studio only sets the microphone volume and mute. The visualizer
+       captures the output (loopback), also analyzed in memory.
+       Network: internetClient (Player, searches, lyrics) and privateNetworkClientServer (DLNA casting).
+       A runFullTrust app is not bound by them; these capabilities inform the user on the Store listing. -->
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <Capability Name="privateNetworkClientServer" />
+    <rescap:Capability Name="runFullTrust" />
+    <DeviceCapability Name="microphone" />
+  </Capabilities>
+</Package>
